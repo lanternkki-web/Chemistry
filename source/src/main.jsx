@@ -1,3 +1,4 @@
+import { PICS, Pic } from './avatars.jsx'
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import './style.css'
@@ -16,7 +17,8 @@ const useRoute = () => {
 }
 const AV = ['benzene', 'ethanol', 'chexane', 'acetone', 'cpropane', 'isoprene', 'cpentane', 'toluene', 'cbutane', 'naphthalene']
 const TINT = ['#0c7d6f', '#2f56c9', '#b06a00', '#c22c4c', '#6b4bb3']
-export const Avatar = ({ id, s = 40 }) => <span class="av" style={{ width: s, height: s, background: TINT[Math.max(0, AV.indexOf(id)) % 5] }}><Mol2D id={AV.includes(id) ? id : 'benzene'} w={90} h={90} label="รูปประจำตัว" /></span>
+const PICK = [...Object.keys(PICS), ...AV]
+export const Avatar = ({ id, s = 40 }) => PICS[id] ? <span class="av" style={{ width: s, height: s, background: PICS[id][1] }}><Pic id={id} /></span> : <span class="av" style={{ width: s, height: s, background: TINT[Math.max(0, AV.indexOf(id)) % 5] }}><Mol2D id={AV.includes(id) ? id : 'benzene'} w={90} h={90} label="รูปประจำตัว" /></span>
 
 // ---------- lesson blocks ----------
 function Block({ b }) {
@@ -86,14 +88,13 @@ const Tile = ({ id, p }) => <a class="tile" href={'#/t/' + id} aria-label={`${T[
 // ---------- name / profile ----------
 function NameForm({ done, edit }) {
   const p = get().player
-  const [n, setN] = useState(p?.name || ''), [a, setA] = useState(p?.avatar || AV[0]), [e, setE] = useState(''), [busy, setB] = useState(false)
+  const [n, setN] = useState(p?.name || ''), [a, setA] = useState(p?.avatar || PICK[0]), [e, setE] = useState(''), [busy, setB] = useState(false)
   const save = async ev => { ev.preventDefault(); setB(true); setE(''); try { await saveProfile(n, a); done?.() } catch (x) { setE(x.message) } setB(false) }
   return <form class="nf" onSubmit={save}>
     <label for="nm">ชื่อที่จะขึ้นบนอันดับ</label>
     <div class="nf-r"><input id="nm" value={n} maxLength={20} onInput={x => setN(x.currentTarget.value)} placeholder="ชื่อเล่น เช่น มะปราง" autocomplete="nickname" /><button class="btn" disabled={busy || !n.trim()}>{busy ? 'กำลังบันทึก' : 'บันทึกชื่อ'}</button></div>
     {e && <p class="err" role="alert">{e}</p>}
-    <div class="avs" role="radiogroup" aria-label="เลือกโมเลกุลประจำตัว">{AV.map(x => <button type="button" key={x} role="radio" aria-checked={a === x} aria-label={nameOf(x)} class={a === x ? 'on' : ''} onClick={() => setA(x)}><Avatar id={x} s={40} /></button>)}</div>
-    {!edit && <p class="hint">ทุกคนที่เปิดเว็บเห็นชื่อนี้ ใช้ชื่อเล่นก็พอ ไม่ต้องใส่นามสกุล</p>}
+    <div class="avs" role="radiogroup" aria-label="เลือกรูปโปรไฟล์">{PICK.map(x => <button type="button" key={x} role="radio" aria-checked={a === x} aria-label={PICS[x]?.[0] || nameOf(x)} class={a === x ? 'on' : ''} onClick={() => setA(x)}><Avatar id={x} s={40} /></button>)}</div>
   </form>
 }
 function Me() {
