@@ -7,8 +7,11 @@ import f from './content/gen1.js'
 import g from './content/gen2.js'
 import h from './content/gen3.js'
 import al from './content/alevel.js'
+import al2 from './content/alevel2.js'
+import mo from './content/more-org.js'
+import mg from './content/more-gen.js'
 
-export const TOPICS = [...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h].map(t => ({ ...t, al: al[t.id] }))
+export const TOPICS = [...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h].map(t => ({ ...t, quiz: [...t.quiz, ...(mo[t.id] || mg[t.id] || [])], al: [...al[t.id], ...(al2[t.id] || [])] }))
 export const T = Object.fromEntries(TOPICS.map(t => [t.id, t]))
 export const FAMILIES = [
   { k: 'org', name: 'เคมีอินทรีย์', ids: ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8', 'o9', 'o10', 'o11'] },

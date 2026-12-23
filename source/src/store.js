@@ -15,7 +15,7 @@ export async function rpc(fn, body) {
 }
 
 const LS = 'chem-krob-mu'
-const blank = { player: null, scores: {}, read: {}, sum: {}, queue: {} }
+const blank = { player: null, scores: {}, read: {}, sum: {}, queue: {}, drill: {} }
 let S = blank
 try { S = { ...blank, ...JSON.parse(localStorage.getItem(LS) || '{}') } } catch { /* private mode: keep in memory */ }
 const subs = new Set()

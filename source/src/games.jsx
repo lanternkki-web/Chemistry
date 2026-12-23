@@ -3,8 +3,8 @@ import Fmt from './fmt.jsx'
 import { Mol2D, nameOf, MOL } from './mol.jsx'
 import Fig from './figs.jsx'
 import { T, MODES } from './topics.js'
-import { makeQuiz, makeAlevel, bossQuiz, makeBuild, shuffle } from './questions.js'
-import { record, flush, useStore } from './store.js'
+import { makeQuiz, makeAlevel, bossQuiz, makeBuild, makeDrill, withOpts, shuffle } from './questions.js'
+import { record, flush, useStore, get, set } from './store.js'
 
 const isMol = t => typeof t === 'string' && t.startsWith('m:')
 export const Any = ({ t, w = 170, h = 110 }) => isMol(t) ? <Mol2D id={t.slice(2)} w={w} h={h} label="สูตรโครงสร้างตัวเลือก" /> : <Fmt t={t} />
@@ -41,6 +41,38 @@ export function Quiz({ id, mode, done }) {
     {q.st && <ol class="stm">{q.st.map((x, k) => <li key={k}><b>{'กขค'[k]}</b><span><Fmt t={x} /></span></li>)}</ol>}
     <div class={'opts' + (pics ? ' pics' : '')}>{q.opts.map((o, k) => <button key={k} disabled={sel !== null} class={sel === null ? '' : o.ok ? 'ok' : k === sel ? 'no' : 'dim'} onClick={() => answer(k)}><Any t={o.t} />{sel !== null && (o.ok || k === sel) && <span class="mark">{o.ok ? '✓' : '✕'}<span class="sr">{o.ok ? 'คำตอบที่ถูก' : 'คำตอบของคุณ ผิด'}</span></span>}</button>)}</div>
     {sel !== null && <div class={'fb ' + (gain ? 'ok' : 'no')} role="status"><b>{gain ? `ถูกต้อง +${gain}` : sel < 0 ? 'หมดเวลา' : 'ยังไม่ถูก'}</b><p><Fmt t={q.e} /></p><button ref={next} class="btn" onClick={fwd}>{i + 1 >= qs.length ? 'ดูผล' : 'ข้อต่อไป'}</button></div>}
+  </div>
+}
+
+// ---------- endless practice: no timer, no score; missed questions come back ----------
+export function Drill({ id, back }) {
+  const next = useMemo(() => makeDrill(id, get().drill?.[id]?.ok || []), []), again = useRef([]), btn = useRef(null)
+  const [q, setQ] = useState(next), [n, setN] = useState(0), [ok, setOk] = useState(0), [sel, setSel] = useState(null), [redo, setRedo] = useState(false), [end, setEnd] = useState(false), wrong = useRef([])
+  useEffect(() => { if (sel !== null) btn.current?.focus({ preventScroll: true }) }, [sel])
+  const answer = k => {
+    if (sel !== null) return
+    const good = q.opts[k].ok, i = q.key.startsWith(id) ? +q.key.slice(id.length) : null
+    setSel(k); setN(n + 1); if (good) setOk(ok + 1); else { again.current.push({ q, at: n + 5 }); if (!redo) wrong.current.push(q) }
+    const d = get().drill?.[id] || { n: 0, ok: [] }
+    set({ drill: { ...get().drill, [id]: { n: d.n + 1, ok: good && i !== null && !d.ok.includes(i) ? [...d.ok, i] : d.ok } } })
+  }
+  const fwd = () => {
+    const r = again.current.findIndex(x => x.at <= n), back = r >= 0 ? again.current.splice(r, 1)[0].q : null
+    setRedo(!!back); setQ(back ? withOpts(back) : next()); setSel(null); scrollTo(0, 0)
+  }
+  if (end) return <div class="res">
+    <h1>{ok} <small>จาก {n} ข้อ</small></h1><p class="lead">{n ? `ถูก ${Math.round(ok / n * 100)}%` : ''}{wrong.current.length ? ` มี ${wrong.current.length} ข้อที่ควรทวน` : n ? ' ถูกทุกข้อ' : 'ยังไม่ได้ตอบ'}</p>
+    <div class="row"><button class="btn" onClick={() => setEnd(false)}>ฝึกต่อ</button><a class="btn line" href={back}>กลับ</a></div>
+    {wrong.current.length > 0 && <section class="rev"><h2>ข้อที่ควรทวน</h2>{wrong.current.map((q, i) => <details key={i}><summary><Fmt t={q.q} /></summary>{q.m && <div class={'qpic n' + q.m.length}>{q.m.map(m => <Mol2D key={m} id={m} hi={q.hi} />)}</div>}<div class="ans"><b>คำตอบ</b> <Any t={q.c[0]} /></div><p><Fmt t={q.e} /></p></details>)}</section>}
+  </div>
+  const pics = q.opts.some(o => isMol(o.t)), good = sel !== null && q.opts[sel].ok
+  return <div class="quiz">
+    <div class="qmeta"><span>ข้อที่ {n + (sel === null)}</span>{redo && <span class="tag">ข้อที่เคยผิด</span>}<span class="st">ถูก {ok}</span><button class="stop" onClick={() => setEnd(true)}>พอแค่นี้</button></div>
+    <h1 class="q"><Fmt t={q.q} /></h1>
+    {q.m && <div class={'qpic n' + q.m.length}>{q.m.map(m => <Mol2D key={m} id={m} hi={q.hi} w={260} h={170} />)}</div>}
+    {q.f && <div class="qfig"><Fig n={q.f} /></div>}
+    <div class={'opts' + (pics ? ' pics' : '')}>{q.opts.map((o, k) => <button key={k} disabled={sel !== null} class={sel === null ? '' : o.ok ? 'ok' : k === sel ? 'no' : 'dim'} onClick={() => answer(k)}><Any t={o.t} />{sel !== null && (o.ok || k === sel) && <span class="mark">{o.ok ? '✓' : '✕'}<span class="sr">{o.ok ? 'คำตอบที่ถูก' : 'คำตอบของคุณ ผิด'}</span></span>}</button>)}</div>
+    {sel !== null && <div class={'fb ' + (good ? 'ok' : 'no')} role="status"><b>{good ? 'ถูกต้อง' : 'ยังไม่ถูก เดี๋ยวข้อนี้จะกลับมาอีก'}</b><p><Fmt t={q.e} /></p><button ref={btn} class="btn" onClick={fwd}>ข้อต่อไป</button></div>}
   </div>
 }
 

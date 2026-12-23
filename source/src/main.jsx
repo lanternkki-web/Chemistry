@@ -1,4 +1,5 @@
 import { PICS, Pic } from './avatars.jsx'
+import { XG } from './gens.js'
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import './style.css'
@@ -7,7 +8,7 @@ import { Mol2D, Mol3D, nameOf } from './mol.jsx'
 import Fig from './figs.jsx'
 import { T, FAMILIES, famOf, NO, MODES, modesOf, BOSS } from './topics.js'
 import { useStore, set, get, saveProfile, restore, rpc, flush, total, progress } from './store.js'
-import { Quiz, Match, Sort, Build, Cards, Result } from './games.jsx'
+import { Quiz, Match, Sort, Build, Cards, Drill, Result } from './games.jsx'
 
 export const go = h => { location.hash = h }
 const useRoute = () => {
@@ -152,7 +153,9 @@ function Sum({ t }) {
   </article>
 }
 function Play({ t, s }) {
+  const d = s.drill?.[t.id]
   return <div class="play">
+    <a class="mode drill" href={`#/play/${t.id}/drill`}><div><b>ฝึกยาว ไม่จำกัดข้อ</b><span>ไม่จับเวลา ข้อที่ผิดจะวนกลับมา {XG[t.id].length || t.gens?.length ? `มีโจทย์เขียนไว้ ${t.quiz.length} ข้อ และสุ่มข้อใหม่ให้เรื่อย ๆ` : ''}</span></div><em>{d ? `ทำแล้ว ${d.n.toLocaleString()} ข้อ` : 'เริ่มฝึก'}</em></a>
     <a class="mode warm" href={`#/play/${t.id}/cards`}><div><b>บัตรคำ</b><span>วอร์มอัปก่อนเล่น พลิกดูคำตอบ ตัวที่ยังจำไม่ได้จะวนกลับมา</span></div><em>ไม่คิดคะแนน</em></a>
     {modesOf(t).map(m => { const v = s.scores[t.id + ':' + m] || 0; return <a key={m} class="mode" href={`#/play/${t.id}/${m}`}><div><b>{MODES[m].name}</b><span>{MODES[m].desc}</span></div><em>{v ? <><strong>{v.toLocaleString()}</strong> / {MODES[m].max.toLocaleString()}</> : 'ยังไม่เคยเล่น'}</em></a> })}
     <h2>อันดับของบทนี้</h2><Board scope={t.id} limit={10} />
@@ -160,15 +163,16 @@ function Play({ t, s }) {
 }
 
 // ---------- game shell ----------
+const FREE = { cards: 'บัตรคำ', drill: 'ฝึกยาว' } // modes without a score
 function Game({ id, mode }) {
   const s = useStore(), [run, setRun] = useState(0), [res, setRes] = useState(null)
   const boss = mode === 'boss', t = T[id], title = boss ? BOSS[id]?.name : t?.short
-  if (!title || (!boss && mode !== 'cards' && !modesOf(t).includes(mode))) return <main class="page"><p>ไม่พบเกมนี้</p><a class="btn" href="#/">กลับหน้าแรก</a></main>
+  if (!title || (!boss && !FREE[mode] && !modesOf(t).includes(mode))) return <main class="page"><p>ไม่พบเกมนี้</p><a class="btn" href="#/">กลับหน้าแรก</a></main>
   const back = boss ? '#/' : `#/t/${id}/play`
-  const G = { quiz: Quiz, alevel: Quiz, boss: Quiz, match: Match, sort: Sort, build: Build, cards: Cards }[mode]
+  const G = { quiz: Quiz, alevel: Quiz, boss: Quiz, match: Match, sort: Sort, build: Build, cards: Cards, drill: Drill }[mode]
   return <main class={'page game ' + famOf(id)}>
-    <div class="gh"><a href={back} class="x" aria-label="ออกจากเกม">✕</a><b>{title}</b><span>{boss ? '' : mode === 'cards' ? 'บัตรคำ' : MODES[mode].name}</span></div>
-    {!s.player && mode !== 'cards' ? <div class="gate"><h1>ตั้งชื่อก่อนเริ่ม</h1><p>เพื่อบันทึกคะแนนขึ้นอันดับ</p><NameForm /></div>
+    <div class="gh"><a href={back} class="x" aria-label="ออกจากเกม">✕</a><b>{title}</b><span>{boss ? '' : FREE[mode] || MODES[mode].name}</span></div>
+    {!s.player && !FREE[mode] ? <div class="gate"><h1>ตั้งชื่อก่อนเริ่ม</h1><p>เพื่อบันทึกคะแนนขึ้นอันดับ</p><NameForm /></div>
       : res ? <Result r={res} id={id} mode={mode} back={back} again={() => { setRes(null); setRun(run + 1) }} />
       : <G key={run + id + mode} id={id} mode={mode} done={setRes} back={back} />}
   </main>

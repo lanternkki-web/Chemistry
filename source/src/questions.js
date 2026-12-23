@@ -3,6 +3,7 @@
 import { MOL, nameOf } from './mol.jsx'
 import { T } from './topics.js'
 import MIX from './content/mix.js'
+import { XG } from './gens.js'
 
 export const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a }
 export const pick = a => a[Math.floor(Math.random() * a.length)]
@@ -80,25 +81,41 @@ const GEN = {
     return { q: 'สารสองตัวนี้เป็นไอโซเมอร์กันแบบใด', m: p, c: [k, ...Object.keys(ISO).filter(x => x !== k)], e: x === y ? `สูตรโมเลกุล $${x}$ เหมือนกัน (${p.map(nameOf).join(' และ ')})` : `สูตรโมเลกุลต่างกัน คือ $${x}$ และ $${y}$`, key: 'i' + p.join() }
   },
 }
-export { GEN, ISO }
+export { GEN, ISO, XG }
 
-const withOpts = q => ({ ...q, opts: shuffle(q.c.map((t, i) => ({ t, ok: i === 0 }))) })
+export const withOpts = q => ({ ...q, opts: shuffle(q.c.map((t, i) => ({ t, ok: i === 0 }))) })
 const fromStatic = (q, topic, i, tag = '') => ({ q: q[0], c: q[1], e: q[2], ...(q[3] || {}), key: topic + tag + i, topic })
+// every question maker of a topic, molecule-based (GEN) and computed (XG)
+const makers = id => [...(T[id].gens || []).map(g => () => GEN[g[0]](g[1])), ...XG[id]]
+export const makeOne = id => ({ ...pick(makers(id))(), topic: id })
 // quick quiz of one topic: hand-written questions + computed ones
 export function makeQuiz(id, n = 10) {
-  const st = shuffle(T[id].quiz.map((q, i) => fromStatic(q, id, i))), gens = T[id].gens || []
+  const st = shuffle(T[id].quiz.map((q, i) => fromStatic(q, id, i)))
   const out = [], seen = new Set()
   let guard = 0
   while (out.length < n && guard++ < 300) {
-    const g = gens.length && (Math.random() < .45 || !st.length) ? pick(gens) : null
-    const item = g ? { ...GEN[g[0]](g[1]), topic: id } : st.pop()
-    const pic = item?.m?.length === 1 && 'm:' + item.m[0] // one picture per round, so no question gives away another
-    if (!item || seen.has(item.key) || (pic && guard < 150 && seen.has(pic))) continue
+    const item = Math.random() < .4 || !st.length ? makeOne(id) : st.pop()
+    const pic = item.m?.length === 1 && 'm:' + item.m[0] // one picture per round, so no question gives away another
+    if (seen.has(item.key) || (pic && guard < 150 && seen.has(pic))) continue
     seen.add(item.key); seen.add(pic); out.push(withOpts(item))
   }
   return shuffle(out)
 }
-export const makeAlevel = id => shuffle(T[id].al.map((q, i) => withOpts({ t: 180, ...fromStatic(q, id, i, 'a') })))
+// endless practice: unseen hand-written questions first, mixed with computed ones
+export function makeDrill(id, done = []) {
+  const all = T[id].quiz.map((q, i) => fromStatic(q, id, i)), fresh = all.filter((_, i) => !done.includes(i))
+  let st = shuffle(fresh.length ? fresh : all); const recent = []
+  return () => {
+    for (let k = 0; ; k++) {
+      if (!st.length) st = shuffle(all)
+      const q = Math.random() < .45 ? makeOne(id) : st.pop()
+      if (recent.includes(q.key) && k < 40) continue
+      recent.push(q.key); if (recent.length > 40) recent.shift()
+      return withOpts(q)
+    }
+  }
+}
+export const makeAlevel = id => shuffle(T[id].al.map((q, i) => withOpts({ t: 180, ...fromStatic(q, id, i, 'a') }))).slice(0, 4)
 // mixed exam: only from its own bank (content/mix.js), never from topic questions
 const SHARE = { g3: 1, g4: 1, g5: 1, g7: 2, g8: 1, g9: 2, g11: 1, g12: 2, g13: 2, g14: 2 } // 15 general + 5 organic
 export function bossQuiz(k, n = 20) {

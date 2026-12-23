@@ -12,8 +12,9 @@
 
 | ชุด | จำนวน | อยู่ที่ไฟล์ |
 |---|---|---|
-| ตอบไวแยกบท | 268 ข้อ และโจทย์สุ่มจากคลังโมเลกุล | `source/src/content/org*.js`, `gen*.js` |
-| แนว A-Level แยกบท | 100 ข้อ (บทละ 4) | `source/src/content/alevel.js` |
+| แยกบท (ตอบไว และฝึกยาว) | เขียนไว้ 718 ข้อ | `source/src/content/org*.js`, `gen*.js`, `more-*.js` |
+| สุ่มสร้างใหม่ | ทุกบท คำนวณคำตอบจากข้อมูลทุกครั้ง | `source/src/gens.js`, `questions.js` |
+| แนว A-Level แยกบท | 186 ข้อ | `source/src/content/alevel.js`, `alevel2.js` |
 | สอบรวมบท | 73 ข้อ ไม่ซ้ำกับโจทย์แยกบท | `source/src/content/mix.js` |
 
 โจทย์แนว A-Level แต่งขึ้นใหม่ ไม่ใช่ข้อสอบจริง
@@ -27,7 +28,7 @@ cd source
 npm install
 npm run check     # ตรวจข้อมูลโจทย์และชื่อสาร
 npm run build     # ได้โฟลเดอร์ dist
-cp -r dist/. ..   # นำไปแทนไฟล์ที่หน้าแรกของ repo
+rm -rf ../assets && cp -r dist/. ..   # นำไปแทนไฟล์ที่หน้าแรกของ repo
 ```
 
 ตารางฐานข้อมูลของอันดับคะแนน (Supabase) อยู่ที่ `source/supabase/schema.sql`
