@@ -29,7 +29,7 @@ function Ask({ q, onAnswer, foot }) {
   const pics = !q.tap && q.opts[0].m !== undefined
   return <>
     <h1 class="q"><Fmt t={q.q} /></h1>
-    {q.pics && <div class={'qpic iq n' + q.pics.length + (q.pics[0].k === 'txt' ? ' tx' : '')}>{q.pics.map((p, i) => <figure key={i}><Pic p={p} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[i]}</figcaption>}</figure>)}</div>}
+    {q.pics && <div class={'qpic iq n' + q.pics.length + (q.pics[0].k === 'txt' ? ' tx' : '')}>{q.pics.map((p, i) => <figure key={i}><Pic p={p} hi={done ? q.show : undefined} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[i]}</figcaption>}</figure>)}</div>}
     {q.tap && <>
       <div class="qpic iq tapbox"><Mol2D m={D.pool[q.tap.m]} w={340} h={240} max={44} tap={{ on, cls, off: done, pick: i => setOn(on.includes(i) ? on.filter(x => x !== i) : [...on, i]) }} label="สูตรเส้นพันธะ แตะคาร์บอนเพื่อเลือก" /></div>
       {!done && <div class="row"><button class="btn line" disabled={on.length > 0} onClick={() => check([])}>ไม่มีไครัลคาร์บอน</button><button class="btn" disabled={!on.length} onClick={() => check(on)}>ตรวจ {on.length > 0 ? on.length + ' ตำแหน่ง' : ''}</button></div>}
@@ -39,7 +39,7 @@ function Ask({ q, onAnswer, foot }) {
   </>
 }
 const Review = ({ list }) => list.length > 0 && <section class="rev"><h2>ข้อที่ควรทวน</h2>{list.map((q, i) => <details key={i}><summary><Fmt t={q.q} />{q.pics?.[0].k === 'txt' && <> <Fmt t={q.pics.map(p => p.t).join(' กับ ')} /></>}</summary>
-  {q.pics && q.pics[0].k !== 'txt' && <div class={'qpic iq n' + q.pics.length}>{q.pics.map((p, j) => <figure key={j}><Pic p={p} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[j]}</figcaption>}</figure>)}</div>}
+  {q.pics && q.pics[0].k !== 'txt' && <div class={'qpic iq n' + q.pics.length}>{q.pics.map((p, j) => <figure key={j}><Pic p={p} hi={q.show} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[j]}</figcaption>}</figure>)}</div>}
   {q.tap && <div class="qpic iq"><Mol2D m={D.pool[q.tap.m]} hi={q.tap.k} w={300} h={200} max={40} /></div>}
   {!q.tap && q.opts[0].m !== undefined && <div class="qpic iq"><Mol2D m={D.pool[q.hi[0]]} hi={q.hi[1]} w={260} h={160} /></div>}
   <div class="ans"><b>{q.tap ? (q.tap.k.length ? `ไครัล ${q.tap.k.length} ตำแหน่ง` : 'ไม่มีไครัลคาร์บอน') : q.opts[0].t !== undefined && <Fmt t={q.opts.find(o => o.ok).t} />}</b></div><p><Fmt t={q.e} /></p></details>)}</section>
@@ -77,7 +77,7 @@ const Ul = ({ a, o }) => { const L = o ? 'ol' : 'ul'; return <L>{a.map((x, i) =>
 const Tb = ({ h, r }) => <div class="tw" tabIndex={0}><table><thead><tr>{h.map((x, i) => <th key={i}><Fmt t={x} /></th>)}</tr></thead><tbody>{r.map((q, i) => <tr key={i}>{q.map((x, j) => <td key={j}><Fmt t={x} /></td>)}</tr>)}</tbody></table></div>
 const Warn = ({ t }) => <p class="note warn"><b>ระวัง</b> <Fmt t={t} /></p>
 const Tip = ({ t }) => <p class="note tip"><b>จำง่าย</b> <Fmt t={t} /></p>
-const Go = ({ n }) => <p><a class="btn" href={'#/exam/iso/p' + n}>ฝึกข้อนี้</a></p>
+const Go = ({ n, t = 'ฝึกข้อนี้' }) => <p><a class="btn" href={'#/exam/iso/p' + n}>{t}</a></p>
 const Pair = ({ a, cap }) => <figure class="mols"><div class="mrow n2 iq">{a.map((f, i) => <figure key={i}><Fischer f={f} /></figure>)}</div><figcaption><Fmt t={cap} /></figcaption></figure>
 const alk = (k, i) => D.pool[D.alk.filter(x => x[1] === k)[i][0]], ring = (k, i) => D.pool[D.ring.filter(x => x[1] === k)[i][0]]
 const Mols = ({ a, cap }) => <figure class="mols"><div class={'mrow n' + a.length}>{a.map((x, i) => <Mol2D key={i} m={x[0]} hi={x[1]} w={170} h={120} />)}</div><figcaption><Fmt t={cap} /></figcaption></figure>
@@ -101,7 +101,13 @@ function Guide() {
       <Ul o a={['ต้องมีพันธะคู่ C=C หรือเป็นวง เพราะหมุนไม่ได้', 'C ของพันธะคู่**แต่ละตัว**ต้องมี 2 หมู่ที่ต่างกัน ถ้าตัวใดมีหมู่ซ้ำ เช่น $CH2=$ หรือ $(CH3)2C=$ ไม่มี cis-trans', 'หมู่ที่เหมือนกันอยู่ด้านเดียวกัน = **cis** อยู่ตรงข้าม = **trans**', 'บนวง: ทึบกับทึบ หรือประกับประ = **cis** ส่วนทึบกับประ = **trans**']} />
       <Mols a={[[alk('cis', 0), []], [alk('trans', 0), []]]} cap="ซ้าย cis-but-2-ene ขวา trans-but-2-ene" />
       <Mols a={[[ring('cis', 4), []], [ring('trans', 4), []]]} cap="บนวง ซ้าย cis ขวา trans" />
-      <p>ถ้าหมู่ทั้ง 4 ไม่ซ้ำกันเลย ใช้ E/Z แทน: หมู่อันดับสูงอยู่ด้านเดียวกัน = Z ตรงข้าม = E</p><Go n={3} /></section>
+      <Go n={3} /></section>
+    <section><h2>เสริมข้อ 3: E/Z</h2>
+      <p>ใช้เมื่อหมู่บน C ทั้งสองไม่มีหมู่ที่เหมือนกันให้เทียบ จึงเรียก cis-trans ไม่ได้ แต่จะใช้กับสารที่เรียก cis-trans ได้ก็ได้เหมือนกัน</p>
+      <Ul o a={['แยกดู C ของพันธะคู่**ทีละตัว** หมู่ไหนใน 2 หมู่ชนะ ดูเลขอะตอมของตัวที่ติดกับ C ก่อน', 'ถ้าเสมอ ดูอะตอมที่ต่อถัดไป พันธะคู่นับอะตอมปลายทาง 2 ครั้ง เช่น CHO เป็น (O,O,H)', 'หมู่ที่ชนะของ C ทั้งสองอยู่**ด้านเดียวกัน = Z** อยู่**คนละด้าน = E**']} />
+      <Mols a={['Z', 'E'].map(k => { const x = D.ez.find(e => e[1] === k && e[3][0][0] === 'Cl' && e[3][1][0] === 'I'); return [D.pool[x[0]], x[2]] })} cap="ซ้าย Z ขวา E วงกลมคือหมู่ที่ชนะ (Cl > F และ I > Br)" />
+      <Mols a={[(x => [D.pool[x[0]], x[2]])(D.ez.find(e => e[1] === 'E' && e[3].flat().join() === 'CH3,H,Br,CH3'))]} cap="กับดัก: 2-bromobut-2-ene รูปนี้ $CH3$ สองหมู่อยู่ด้านเดียวกัน แต่เป็น **E** เพราะต้องเทียบ Br กับ $CH3$" />
+      <Tip t="Z = “Zame side” ด้านเดียวกัน" /><Warn t="cis ไม่ได้แปลว่า Z เสมอไป และให้ดูเลขอะตอมทีละชั้น ไม่ใช่มวลรวมของทั้งหมู่" /><Go n={6} t="ฝึก E/Z" /></section>
     <section><h2>4. Enantiomer กับ Diastereomer</h2>
       <p>ข้อนี้คือจุดที่คอนฟิกุเรชันแทรกอยู่ สูตรและการต่ออะตอมเหมือนกัน ต่างแค่การชี้ในสามมิติ</p>
       <Pair a={[B2(1, 0), B2(0, 1)]} cap="ซ้ายขวาสลับ**ครบทุก C** เป็นภาพในกระจก = Enantiomer" />
@@ -117,7 +123,7 @@ function Guide() {
       <Pair a={[['CH3', [['H', 'Cl'], ['Cl', 'H']], 'CH3']]} cap="2,3-dichlorobutane: C ตัวบนเป็น S ถูกแล้ว แต่ตัวล่างต้องเป็น **S** (ในไฟล์เขียน R) เพราะอันดับ 2 คือ C ที่ต่อ Cl ไม่ใช่ $CH3$" />
       <Mols a={[[FIX, []]]} cap="2-bromo-2-chloropentane รูปนี้ต้องเป็น **R** (ในไฟล์เขียน S)" />
       <Warn t="สูตรลัด “หมู่น้อยสุดอยู่เส้นปกติ ตอบได้เลย” ใช้ไม่ได้ทุกรูป ข้อนี้พลาดเพราะสูตรนี้ ให้ใช้วิธีสลับกับเส้นประแทน ถูกเสมอ" />
-      <Go n={5} /></section>
+      <Go n={5} t="ฝึก R/S" /></section>
   </article>
 }
 // drawn as in the class file: propyl and CH3 plain, Br wedge, Cl dash

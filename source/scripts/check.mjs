@@ -53,7 +53,7 @@ for (const t of TOPICS.filter(t => t.build)) for (let i = 0; i < 100; i++) makeB
   D.wp.forEach(([, , k, la, lb, f]) => { if (f === 2) { if (k !== 'dia') err('cis/trans pair'); return } const op = lb.map(x => x === 'R' ? 'S' : 'R'); n++
     if (k === 'enan' && la.join() !== op.join() && la.join() !== [...op].reverse().join()) err('wedge enan', la, lb); if (k === 'dia' && la.join() === op.join()) err('wedge dia', la, lb); if (k === 'same' && [...la].sort().join() !== [...lb].sort().join()) err('wedge same', la, lb) })
   const V = {}
-  for (const p of ['p1', 'p2', 'p3', 'p4', 'p5']) { const S = new Set(); for (let i = 0; i < 8000; i++) { const q = X.makeIso(p); markup(q.q, p); markup(q.e, p); if (!q.e || /undefined|null|NaN/.test(q.e)) err('iso text', p, q.e)
+  for (const p of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) { const S = new Set(); for (let i = 0; i < 8000; i++) { const q = X.makeIso(p); markup(q.q, p); markup(q.e, p); if (!q.e || /undefined|null|NaN/.test(q.e)) err('iso text', p, q.e)
     if (q.tap) { if (!q.tap.k.every(j => D.pool[q.tap.m].a[j][0] === 'C')) err('tap atom') } else { if (q.opts.filter(o => o.ok).length !== 1) err('iso key', p, q.q); if (new Set(q.opts.map(o => o.t ?? o.m)).size !== q.opts.length) err('iso dup', p, q.q); q.opts.forEach(o => o.t && markup(o.t, p)) }
     S.add(JSON.stringify([q.q, q.pics, q.tap?.m, q.pics || q.tap ? 0 : q.opts.filter(o => o.ok)])) } V[p] = S.size; if (S.size < 50) err('iso variety', p, S.size) }
   for (let i = 0; i < 200; i++) if (X.mock().length !== 20) err('mock size')

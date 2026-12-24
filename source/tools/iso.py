@@ -328,11 +328,63 @@ for s, H in [('CCC(C)O', 1), ('CCC(C)Br', 1), ('CC(O)C(=O)O', 1), ('CC(N)C(=O)O'
     for (x, p, l), (y, q, m) in itertools.permutations(pics, 2):
         k = rel(Chem.MolToSmiles(x), Chem.MolToSmiles(y)); wp.append([p, q, k, l if not ene else [], m if not ene else [], int(ene) * 2 or int('1' in s and 'c1' not in s) * 3 or int(k == 'same')])
 print('wedge pairs', len(wp), {k: sum(1 for x in wp if x[2] == k) for k in ('enan', 'dia', 'same')}, 'R/S wedge', len(rw))
+# ---------- extra: E/Z ----------
+# own implementation of the priority rule, compared with RDKit's label on every drawing
+def tree(m, k, prev):
+    kids = []
+    for b in m.GetAtomWithIdx(k).GetBonds():
+        x = b.GetOtherAtomIdx(k); o = int(b.GetBondTypeAsDouble()); z = m.GetAtomWithIdx(x).GetAtomicNum()
+        if x != prev: kids.append(tree(m, x, k))
+        kids += [(z, [])] * (o - 1)
+    kids += [(1, [])] * m.GetAtomWithIdx(k).GetTotalNumHs(); return (m.GetAtomWithIdx(k).GetAtomicNum(), kids)
+def order(a, b):
+    """1 when group a outranks b, -1 when b does, 0 for a tie; spheres are compared set by set"""
+    A, B = [a], [b]
+    for _ in range(8):
+        if [x[0] for x in A] != [x[0] for x in B]: return 1 if [x[0] for x in A] > [x[0] for x in B] else -1
+        srt = lambda t: sorted(t[1], key=lambda x: (x[0], sorted((y[0] for y in x[1]), reverse=True)), reverse=True)
+        SA, SB = [srt(x) for x in A], [srt(x) for x in B]
+        for p, q in zip(SA, SB):
+            if [x[0] for x in p] != [x[0] for x in q]: return 1 if [x[0] for x in p] > [x[0] for x in q] else -1
+        A, B = sum(SA, []), sum(SB, [])
+    return 0
+GN = {}
+def gname(m, k, prev):
+    fr = Chem.FragmentOnBonds(m, [m.GetBondBetweenAtoms(k, prev).GetIdx()], dummyLabels=[(0, 0)]); part = next(x for x in Chem.GetMolFrags(fr) if k in x)
+    c = can(Chem.MolFragmentToSmiles(fr, part, isomericSmiles=False)); return GN[c]
+for g, t in {'C': 'CH3', 'CC': 'C2H5', 'CCC': 'CH2CH2CH3', 'C(C)C': 'CH(CH3)2', 'C(C)(C)C': 'C(CH3)3', 'C=C': 'CH=CH2', 'CO': 'CH2OH', 'CCl': 'CH2Cl', 'CBr': 'CH2Br', 'C=O': 'CHO', 'C(=O)O': 'COOH', 'C(C)=O': 'COCH3', 'O': 'OH', 'OC': 'OCH3', 'N': 'NH2', 'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'C#N': 'CN'}.items(): GN[can('*' + g)] = t
+ez = []
+for s in '''FC(Cl)=C(Br)I|FC(Cl)=CBr|FC(Br)=CCl|CCC(Br)=C(Cl)I|CC=C(C)Br|CC=C(C)Cl|CC(Cl)=C(C)Br|CC(Br)=CCl|CC=C(C)CC|CC=C(C)O|CC=C(C)C(=O)O|CC=C(C)C=O|CC=C(C)CO|CCCC=C(C)CO|CCC(C)=C(C)Cl|CCC(C)=CCl|CCC(C)=CBr|CC(C)C(C)=CC|CC=C(CC)C(C)C|C=CC(=CC)C(C)(C)C|OCC(C)=CBr|OCC(C)=CCl|O=CC(C)=CCl|CC(CCl)=CC|CC(CBr)=CCC|CC(CO)=C(C)Cl|CC=C(C)CCC|CCC=C(C)Br|CC=C(Br)CC|CC=C(F)Cl|CC(F)=C(C)Cl|CC(O)=C(C)Br|CC(N)=CCl|CC(I)=CC|ClC=C(Br)C|OC(=O)C(Cl)=CC|CC=C(CO)C=O|CC=C(CO)CC|CC=CC|CCC=CC'''.split('|'):
+    for x in EnumerateStereoisomers(Chem.MolFromSmiles(s)):
+        rdCIPLabeler.AssignCIPLabels(x); bs = [b for b in x.GetBonds() if b.HasProp('_CIPCode')]; assert len(bs) == 1, s
+        b = bs[0]; pic, _ = draw(x); hi = []; say = []
+        for e, o in ((b.GetBeginAtomIdx(), b.GetEndAtomIdx()), (b.GetEndAtomIdx(), b.GetBeginAtomIdx())):
+            g = [n.GetIdx() for n in x.GetAtomWithIdx(e).GetNeighbors() if n.GetIdx() != o]
+            if len(g) == 1: hi.append(g[0]); say.append([gname(x, g[0], e), 'H'])
+            else:
+                r = order(tree(x, g[0], e), tree(x, g[1], e)); assert r, s
+                if r < 0: g.reverse()
+                hi.append(g[0]); say.append([gname(x, k, e) for k in g])
+        P = lambda i: (pic['a'][i][1], pic['a'][i][2]); i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx(); (ax, ay), (bx, by) = P(i), P(j)
+        sd = [(bx-ax)*(P(h)[1]-ay) - (by-ay)*(P(h)[0]-ax) for h in hi]; mine = 'Z' if sd[0] * sd[1] > 0 else 'E'
+        assert mine == b.GetProp('_CIPCode'), (s, mine, b.GetProp('_CIPCode'))
+        ez.append([pic, mine, hi, say])
+print('E/Z drawings', len(ez), sum(x[1] == 'E' for x in ez), 'E')
+# which of two groups ranks higher: own rule against RDKit, read from the label of A/C(B)=C(Cl)/F
+GS = ['I', 'Br', 'Cl', 'F', 'O', 'OC', 'N', 'C', 'CC', 'C(C)C', 'C(C)(C)C', 'C=C', 'CO', 'CCl', 'CBr', 'C=O', 'C(=O)O', 'C(C)=O', 'C#N']
+def beats(a, b):
+    m = Chem.MolFromSmiles('*(%s)%s' % (a, b)); n = [x.GetIdx() for x in m.GetAtomWithIdx(0).GetNeighbors()]; r = order(tree(m, n[0], 0), tree(m, n[1], 0))
+    q = Chem.MolFromSmiles(f'Cl/C(F)=C(/{a}){b}'); rdCIPLabeler.AssignCIPLabels(q)
+    lab = [x.GetProp('_CIPCode') for x in q.GetBonds() if x.HasProp('_CIPCode')][0]; assert (lab == 'E') == (r > 0), (a, b, lab, r); return r > 0
+pri = []
+for a, b in itertools.combinations(GS, 2):
+    w = (a, b) if beats(a, b) else (b, a); pri.append([GN[can('*' + w[0])], GN[can('*' + w[1])]])
+print('priority pairs', len(pri))
 # pool the drawings so nothing is stored twice
 pool = []; idx = {}
 def ref_(p):
     k = json.dumps(p); 
     if k not in idx: idx[k] = len(pool); pool.append(p)
     return idx[k]
-out = dict(p1=p1, p2=[dict(m=ref_(x['m']), k=x['k'], g=x['g'], r=x['r']) for x in p2], p3=p3, ring=[[ref_(a), b] for a, b in ring], alk=[[ref_(a), b] for a, b in alk], fp=fp, wp=[[ref_(a), ref_(b), *c] for a, b, *c in wp], rs=rs, rw=[[ref_(a), b] for a, b in rw], pool=pool)
+out = dict(p1=p1, p2=[dict(m=ref_(x['m']), k=x['k'], g=x['g'], r=x['r']) for x in p2], p3=p3, ring=[[ref_(a), b] for a, b in ring], alk=[[ref_(a), b] for a, b in alk], fp=fp, wp=[[ref_(a), ref_(b), *c] for a, b, *c in wp], ez=[[ref_(x[0]), *x[1:]] for x in ez], pri=pri, rs=rs, rw=[[ref_(a), b] for a, b in rw], pool=pool)
 fn = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'data', 'iso.json'); json.dump(out, open(fn, 'w'), ensure_ascii=False, separators=(',', ':')); print('bytes', os.path.getsize(fn), 'drawings', len(pool))

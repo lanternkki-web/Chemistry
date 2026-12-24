@@ -11,6 +11,7 @@ export const PARTS = [
   { id: 'p2', t: 'ตำแหน่งไครัลคาร์บอน', s: 'แตะคาร์บอนบนสูตรเส้นพันธะ' },
   { id: 'p3', t: 'cis-trans isomer', s: 'มีได้หรือไม่ และรูปนี้เป็น cis หรือ trans' },
   { id: 'p4', t: 'Enantiomer กับ Diastereomer', s: 'เทียบคู่สารแบบ Fischer และแบบเส้นทึบ-เส้นประ' },
+  { id: 'p6', t: 'E/Z', s: 'เสริมข้อ 3 ใช้เมื่อหมู่บนพันธะคู่ต่างกันจนเรียก cis-trans ไม่ได้' },
   { id: 'p5', t: 'คอนฟิกุเรชัน R/S', s: 'เสริม ใช้เช็กคำตอบข้อ 4 ได้แม่นที่สุด' },
 ]
 const pick = (o, right) => mix(Object.entries(o).map(([k, t]) => ({ t, ok: k === right })))
@@ -105,7 +106,20 @@ function p5() {
   return { q: 'C ตัวบนและตัวล่างเป็นอะไร (เรียง บน, ล่าง)', pics: [fis(x[0])], opts: ['R,R', 'R,S', 'S,R', 'S,S'].map(t => ({ t: '(' + t + ')', ok: t === a.join() })), e: `C ตัวบนเป็น ${a[0]} ตัวล่างเป็น ${a[1]} · H อยู่แนวนอนทั้งคู่ อ่านทิศแล้วต้องกลับคำตอบทุกครั้ง และอย่าลืมว่า C อีกตัวหนึ่งก็นับเป็นหมู่หนึ่ง` }
 }
 
-const MAKE = { p1, p2, p3, p4, p5 }
+// first atom and the atoms on it, for explaining why one group outranks another
+const Z = { I: 53, Br: 35, Cl: 17, F: 9, O: 8, N: 7, C: 6 }
+const SET = { OCH3: ['O', 'C'], OH: ['O', 'H'], NH2: ['N', 'H,H'], CH2Br: ['C', 'Br,H,H'], CH2Cl: ['C', 'Cl,H,H'], COOH: ['C', 'O,O,O'], COCH3: ['C', 'O,O,C'], CHO: ['C', 'O,O,H'], CH2OH: ['C', 'O,H,H'], CN: ['C', 'N,N,N'], 'C(CH3)3': ['C', 'C,C,C'], 'CH=CH2': ['C', 'C,C,H'], 'CH(CH3)2': ['C', 'C,C,H'], C2H5: ['C', 'C,H,H'], CH3: ['C', 'H,H,H'] }
+export const whyP = ([a, b]) => {
+  const A = SET[a] || [a], B = SET[b] || [b]
+  if (A[0] !== B[0]) return `อะตอมที่ติดกับ C ของพันธะคู่คือ ${A[0]} (เลขอะตอม ${Z[A[0]]}) กับ ${B[0]} (${Z[B[0]]}) เลขอะตอมมากกว่าชนะ`
+  return `ตัวแรกเป็น ${A[0]} เหมือนกัน ดูอะตอมที่ต่อถัดไป (${A[1]}) กับ (${B[1]}) ` + (A[1] === B[1] ? 'ยังเสมอ จึงดูต่ออีกชั้น' : 'เทียบทีละตัวจากมากไปน้อย') + ` ${ch(a)} ชนะ` + (/=/.test(a) || /^CO|^CHO|^CN/.test(a) ? ' (พันธะคู่หรือพันธะสามนับอะตอมปลายทางซ้ำ)' : '')
+}
+function p6() {
+  if (Math.random() < .3) { const x = rnd(D.pri); return { q: 'หมู่ใดมีลำดับความสำคัญสูงกว่า', opts: mix(x.map((t, i) => ({ t: ch('–' + t), ok: !i }))), e: whyP(x) } }
+  const [i, a, hi, [l, r]] = rnd(D.ez)
+  return { q: 'สารนี้เป็น E หรือ Z', pics: [pool(i)], show: hi, opts: ['E', 'Z'].map(t => ({ t, ok: t === a })), e: `C ตัวหนึ่ง ${ch(l[0])} > ${ch(l[1])} อีกตัว ${ch(r[0])} > ${ch(r[1])} หมู่ที่ชนะ (วงไว้ในรูป) อยู่${a === 'Z' ? 'ด้านเดียวกัน = Z' : 'คนละด้าน = E'}` }
+}
+const MAKE = { p1, p2, p3, p4, p5, p6 }
 const key = q => JSON.stringify([q.q, q.pics, q.tap?.m, q.pics || q.tap ? 0 : q.opts.filter(o => o.ok)])
 export const makeIso = p => MAKE[p]()
 /** next(): never repeats one of the last 25 questions */
