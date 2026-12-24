@@ -7,6 +7,7 @@ import Fmt from './fmt.jsx'
 import { Mol2D, Mol3D, nameOf } from './mol.jsx'
 import Fig from './figs.jsx'
 import { T, FAMILIES, famOf, NO, MODES, modesOf, BOSS } from './topics.js'
+import IsoExam from './iso.jsx'
 import { useStore, set, get, saveProfile, restore, rpc, flush, total, progress } from './store.js'
 import { Quiz, Match, Sort, Build, Cards, Drill, Result } from './games.jsx'
 
@@ -54,6 +55,7 @@ function Home() {
   const s = useStore(), [i, setI] = useState(() => Math.floor(Math.random() * HERO.length))
   const [id, th, fact] = HERO[i]
   return <main class="home">
+    <a class="mode drill org exam" href="#/exam/iso"><div><b>ติวสอบไอโซเมอร์</b><span>วิธีคิดและโจทย์ตรงตาม 4 ข้อที่ออกสอบ</span></div><em>เปิด</em></a>
     <section class="hero">
       <div class="hero-t">
         <h1>เคมีครบหมู่</h1>
@@ -155,6 +157,7 @@ function Sum({ t }) {
 function Play({ t, s }) {
   const d = s.drill?.[t.id]
   return <div class="play">
+    {(t.id === 'o6' || t.id === 'o7') && <a class="mode warm" href="#/exam/iso/play" style={{ marginBottom: 10 }}><div><b>ติวสอบไอโซเมอร์</b><span>โจทย์ตรงตาม 4 ข้อที่ออกสอบ พร้อมข้อสอบจำลอง</span></div><em>เปิด</em></a>}
     <a class="mode drill" href={`#/play/${t.id}/drill`}><div><b>ฝึกยาว ไม่จำกัดข้อ</b><span>ไม่จับเวลา ข้อที่ผิดจะวนกลับมา {XG[t.id].length || t.gens?.length ? `มีโจทย์เขียนไว้ ${t.quiz.length} ข้อ และสุ่มข้อใหม่ให้เรื่อย ๆ` : ''}</span></div><em>{d ? `ทำแล้ว ${d.n.toLocaleString()} ข้อ` : 'เริ่มฝึก'}</em></a>
     <a class="mode warm" href={`#/play/${t.id}/cards`}><div><b>บัตรคำ</b><span>วอร์มอัปก่อนเล่น พลิกดูคำตอบ ตัวที่ยังจำไม่ได้จะวนกลับมา</span></div><em>ไม่คิดคะแนน</em></a>
     {modesOf(t).map(m => { const v = s.scores[t.id + ':' + m] || 0; return <a key={m} class="mode" href={`#/play/${t.id}/${m}`}><div><b>{MODES[m].name}</b><span>{MODES[m].desc}</span></div><em>{v ? <><strong>{v.toLocaleString()}</strong> / {MODES[m].max.toLocaleString()}</> : 'ยังไม่เคยเล่น'}</em></a> })}
@@ -181,10 +184,10 @@ function Game({ id, mode }) {
 function App() {
   const r = useRoute(), s = useStore()
   useEffect(() => { flush(); const f = () => flush(); addEventListener('online', f); return () => removeEventListener('online', f) }, [])
-  const [a, b, c] = r, inGame = a === 'play'
+  const [a, b, c] = r, inGame = a === 'play' || (a === 'exam' && /^(p\d|mock)$/.test(c || ''))
   return <>
     {!inGame && <header class="top"><a href="#/" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l11.300 6.500v13L16 29 4.700 22.500v-13z" /><circle cx="16" cy="16" r="5.600" /></svg>เคมีครบหมู่</a><nav><a href="#/" aria-current={!a ? 'page' : undefined}>ตาราง</a><a href="#/rank" aria-current={a === 'rank' ? 'page' : undefined}>อันดับ</a><a href="#/me" aria-current={a === 'me' ? 'page' : undefined}>{s.player ? s.player.name : 'ตั้งชื่อ'}</a></nav></header>}
-    {!a ? <Home /> : a === 't' ? <Topic key={b + c} id={b} tab={c} /> : a === 'play' ? <Game key={b + '/' + c} id={b} mode={c} /> : a === 'rank' ? <Rank /> : a === 'me' ? <Me /> : <Home />}
+    {!a ? <Home /> : a === 't' ? <Topic key={b + c} id={b} tab={c} /> : a === 'play' ? <Game key={b + '/' + c} id={b} mode={c} /> : a === 'exam' ? <IsoExam key={c || 'read'} tab={c} /> : a === 'rank' ? <Rank /> : a === 'me' ? <Me /> : <Home />}
   </>
 }
 render(<App />, document.getElementById('app'))

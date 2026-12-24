@@ -11,8 +11,8 @@ export const formulaOf = id => MOL[id].f.replace(/([+-]\d*)$/, '')
 const INK = { O: '#d02c3f', N: '#2b55d4', Cl: '#12813f', F: '#0d8a86', Br: '#9a4316', I: '#6a35a8', S: '#9a7400', P: '#c25a00' }
 
 // ---- 2D skeletal formula ----
-export function Mol2D({ id, hi = [], w = 220, h = 150, label, max = 30 }) {
-  const m = MOL[id]
+export function Mol2D({ id, m: raw, hi = [], tap, w = 220, h = 150, label, max = 30 }) {
+  const m = raw || MOL[id]
   if (!m) return <em>{id}?</em>
   const xs = m.a.map(a => a[1]), ys = m.a.map(a => a[2])
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
@@ -68,6 +68,7 @@ export function Mol2D({ id, hi = [], w = 220, h = 150, label, max = 30 }) {
       {hi.map(i => <circle key={'c' + i} cx={X(m.a[i][1])} cy={Y(m.a[i][2])} r={Math.max(11, k * .36)} class="hi" />)}
       <g stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{lines}</g>
       {labels}
+      {tap && m.a.map((a, i) => a[0] === 'C' && <circle key={'t' + i} cx={X(a[1])} cy={Y(a[2])} r={Math.max(9, k * .42)} class={'tap ' + tap.cls(i)} role="button" tabIndex={tap.off ? -1 : 0} aria-pressed={tap.on.includes(i)} aria-label={'คาร์บอนตำแหน่งที่ ' + (i + 1)} onClick={() => tap.off || tap.pick(i)} onKeyDown={e => { if (!tap.off && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tap.pick(i) } }} />)}
     </svg>
   )
 }

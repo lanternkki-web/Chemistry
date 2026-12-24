@@ -81,3 +81,11 @@ figure{margin:0 0 1.1rem}figcaption{text-align:center;color:var(--mut);font-size
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .mode.drill{background:var(--c);color:#fff;padding:16px;border-radius:8px;border:0;margin-bottom:10px}.mode.drill span,.mode.drill em{color:#fff}.qmeta:has(.stop){align-items:center}.stop{margin-left:auto;border:0;background:none;color:var(--c);font:inherit;font-weight:700;text-decoration:underline;min-height:40px;padding:0 4px;cursor:pointer}
+
+/* isomer exam page */
+.mode.exam{margin:4px 0 14px}.mode.exam:hover{color:#fff}
+.iq figure{margin:0;width:100%;display:grid;justify-items:center;background:none;border:0;padding:0}.iq figcaption{font-family:var(--disp);font-weight:700;font-size:1.1rem;color:var(--ink);margin:0}
+.fis{max-width:210px;font-family:var(--disp);font-weight:600;font-size:16px;fill:currentColor}.qpic.tx{padding:14px 12px}.qpic.tx.n2{grid-template-columns:1fr;gap:10px}.ctxt{font-size:1.3rem;font-weight:600;text-align:center}
+.tapbox .mol{max-width:460px;touch-action:manipulation}.tap{fill:var(--c);fill-opacity:.07;stroke:var(--c);stroke-opacity:.28;stroke-width:1;cursor:pointer;outline-offset:0}.tap.on{fill-opacity:.32;stroke-opacity:1;stroke-width:2.4}.tap.ok{fill:var(--ok);fill-opacity:.3;stroke:var(--ok);stroke-opacity:1;stroke-width:2.4}.tap.no{fill:var(--no);fill-opacity:.25;stroke:var(--no);stroke-opacity:1;stroke-width:2.4}
+.isum{text-align:left;margin:18px 0}.isum a{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule);color:var(--ink);text-decoration:none}.isum span{white-space:nowrap;color:var(--ok);font-weight:600}.isum .lo{color:var(--no)}
+.fixh{margin-top:28px}

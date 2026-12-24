@@ -2,7 +2,7 @@
 import { build } from 'vite'
 import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
-writeFileSync('scripts/.entry.js', `export * from '../src/topics.js'; export * from '../src/questions.js'; export { MOL, D3, nameOf } from '../src/mol.jsx'; export { FIG } from '../src/figs.jsx'; export { default as MIX } from '../src/content/mix.js'`)
+writeFileSync('scripts/.entry.js', `export * from '../src/topics.js'; export * from '../src/questions.js'; export { MOL, D3, nameOf } from '../src/mol.jsx'; export { FIG } from '../src/figs.jsx'; export { default as MIX } from '../src/content/mix.js'; export * as ISOX from '../src/iso.js'`)
 await build({ configFile: false, oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } }, logLevel: 'error', build: { lib: { entry: 'scripts/.entry.js', formats: ['es'], fileName: 'check' }, outDir: 'node_modules/.check', emptyOutDir: true, minify: false } })
 const M = await import(pathToFileURL('node_modules/.check/check.js'))
 const { TOPICS, T, MOL, D3, FIG, MIX, ISO, GEN, XG, makeOne, makeDrill, makeQuiz, makeAlevel, bossQuiz, makeBuild, nameOf } = M
@@ -37,5 +37,26 @@ for (const t of TOPICS) { const K = new Set(); for (let i = 0; i < 6000; i++) { 
 console.log('hand-written / computed per topic:', TOPICS.map(t => `${t.id} ${t.quiz.length + t.al.length}/${variety[t.id]}`).join('  '))
 for (let i = 0; i < 60; i++) { for (const t of TOPICS) { const z = makeQuiz(t.id); if (z.length !== 10 || new Set(z.map(q => q.key)).size !== 10) err('quiz size', t.id, z.length); makeAlevel(t.id) } for (const k of ['bo', 'bg', 'ba']) { const z = bossQuiz(k); if (z.length !== 20 || new Set(z.map(q => q.key)).size !== 20) err('boss', k, z.length) } }
 for (const t of TOPICS.filter(t => t.build)) for (let i = 0; i < 100; i++) makeBuild(t.build).forEach(b => { if (new Set(b.tiles).size < new Set(b.ans).size || b.tiles.length <= b.ans.length - 1) err('build', b) })
+// isomer exam page: every question valid, and R/S + relationships re-derived here without RDKit
+{ const X = M.ISOX, { D } = X, W = 'BrClFOHNH2COOHCHOCH2OHC3H7C2H5CH3H'
+  // substituents as nested atom lists: [atomic number, [neighbour lists]]
+  const H = [1, []], O2 = [8, []], G = { H, F: [9, []], Cl: [17, []], Br: [35, []], OH: [8, [H]], NH2: [7, [H, H]], CH3: [6, [H, H, H]] }
+  G.C2H5 = [6, [G.CH3, H, H]]; G.C3H7 = [6, [G.C2H5, H, H]]; G.CH2OH = [6, [G.OH, H, H]]; G.CHO = [6, [O2, O2, H]]; G.COOH = [6, [G.OH, O2, O2]]
+  const cmp = (a, b) => { let A = [a], B = [b]; for (let d = 0; d < 6; d++) { const s = v => v.map(x => x[0]); const p = s(A), q = s(B); for (let i = 0; i < Math.max(p.length, q.length); i++) if ((p[i] || 0) !== (q[i] || 0)) return (q[i] || 0) - (p[i] || 0); const n = v => v.flatMap(x => [...x[1]].sort((m, k) => k[0] - m[0])); A = n(A); B = n(B) } return 0 }
+  const read = g => { const o = g.map((x, i) => [x, i]).sort((p, q) => cmp(p[0], q[0])); for (let i = 0; i < 3; i++) if (!cmp(o[i][0], o[i + 1][0])) return '-'; const [a, b, c, l] = o.map(x => x[1]); const cw = [a, b, c].map(i => (i - l + 4) % 4), up = (cw[0] < cw[1]) + (cw[1] < cw[2]) + (cw[2] < cw[0]) === 2; return up !== (l % 2 === 1) ? 'R' : 'S' } // positions: 0 top, 1 right, 2 bottom, 3 left
+  const lab = ([t, r, b]) => r.length === 1 ? [read([G[t], G[r[0][1]], G[b], G[r[0][0]]])] : [read([G[t], G[r[0][1]], [6, [G[r[1][0]], G[r[1][1]], G[b]]], G[r[0][0]]]), read([[6, [G[r[0][0]], G[r[0][1]], G[t]]], G[r[1][1]], G[b], G[r[1][0]]])]
+  let n = 0
+  D.rs.forEach(([f, a]) => { n++; if (lab(f)[0] !== a) err('R/S', JSON.stringify(f), a, lab(f)) })
+  D.fp.forEach(([a, b, k, la, lb, meso]) => { n++; const A = lab(a), B = lab(b); if (A.join() !== la.join() || B.join() !== lb.join()) err('R/S pair', JSON.stringify(a), JSON.stringify(b), la, A, lb, B)
+    const sym = a[1].length === 2 && a[0] === a[2] && [...a[1][0]].sort().join() === [...a[1][1]].sort().join(), same = A.join() === B.join() || (sym && A.join() === [...B].reverse().join()), op = B.map(x => x === 'R' ? 'S' : 'R'), en = A.join() === op.join() || (sym && A.join() === [...op].reverse().join())
+    const r = same ? 'same' : en ? 'enan' : 'dia'; if (r !== k) err('relation', JSON.stringify(a), JSON.stringify(b), k, r); if (!!meso !== (sym && A[0] !== A[1])) err('meso', JSON.stringify(a)) })
+  D.wp.forEach(([, , k, la, lb, f]) => { if (f === 2) { if (k !== 'dia') err('cis/trans pair'); return } const op = lb.map(x => x === 'R' ? 'S' : 'R'); n++
+    if (k === 'enan' && la.join() !== op.join() && la.join() !== [...op].reverse().join()) err('wedge enan', la, lb); if (k === 'dia' && la.join() === op.join()) err('wedge dia', la, lb); if (k === 'same' && [...la].sort().join() !== [...lb].sort().join()) err('wedge same', la, lb) })
+  const V = {}
+  for (const p of ['p1', 'p2', 'p3', 'p4', 'p5']) { const S = new Set(); for (let i = 0; i < 8000; i++) { const q = X.makeIso(p); markup(q.q, p); markup(q.e, p); if (!q.e || /undefined|null|NaN/.test(q.e)) err('iso text', p, q.e)
+    if (q.tap) { if (!q.tap.k.every(j => D.pool[q.tap.m].a[j][0] === 'C')) err('tap atom') } else { if (q.opts.filter(o => o.ok).length !== 1) err('iso key', p, q.q); if (new Set(q.opts.map(o => o.t ?? o.m)).size !== q.opts.length) err('iso dup', p, q.q); q.opts.forEach(o => o.t && markup(o.t, p)) }
+    S.add(JSON.stringify([q.q, q.pics, q.tap?.m, q.pics || q.tap ? 0 : q.opts.filter(o => o.ok)])) } V[p] = S.size; if (S.size < 50) err('iso variety', p, S.size) }
+  for (let i = 0; i < 200; i++) if (X.mock().length !== 20) err('mock size')
+  console.log('isomer exam: different questions per part', JSON.stringify(V), '| re-derived', n) }
 console.log(`topics ${TOPICS.length}, molecules ${Object.keys(MOL).length}, quiz ${TOPICS.reduce((a, t) => a + t.quiz.length, 0)}, A-Level ${TOPICS.reduce((a, t) => a + t.al.length, 0)}, mixed ${MIX.length}, problems ${bad}`)
 process.exit(bad ? 1 : 0)
