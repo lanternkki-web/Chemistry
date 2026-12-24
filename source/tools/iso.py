@@ -353,6 +353,19 @@ def gname(m, k, prev):
     fr = Chem.FragmentOnBonds(m, [m.GetBondBetweenAtoms(k, prev).GetIdx()], dummyLabels=[(0, 0)]); part = next(x for x in Chem.GetMolFrags(fr) if k in x)
     c = can(Chem.MolFragmentToSmiles(fr, part, isomericSmiles=False)); return GN[c]
 for g, t in {'C': 'CH3', 'CC': 'C2H5', 'CCC': 'CH2CH2CH3', 'C(C)C': 'CH(CH3)2', 'C(C)(C)C': 'C(CH3)3', 'C=C': 'CH=CH2', 'CO': 'CH2OH', 'CCl': 'CH2Cl', 'CBr': 'CH2Br', 'C=O': 'CHO', 'C(=O)O': 'COOH', 'C(C)=O': 'COCH3', 'O': 'OH', 'OC': 'OCH3', 'N': 'NH2', 'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'C#N': 'CN'}.items(): GN[can('*' + g)] = t
+def layout(x, b, pic):
+    """names at [upper left, lower left, upper right, lower right] once the C=C of the drawing is turned level, and the winner on each side"""
+    P = lambda i: (pic['a'][i][1], pic['a'][i][2]); i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
+    if P(i)[0] > P(j)[0]: i, j = j, i
+    (ax, ay), (bx, by) = P(i), P(j); lay = []; win = []
+    for e, o in ((i, j), (j, i)):
+        g = [n.GetIdx() for n in x.GetAtomWithIdx(e).GetNeighbors() if n.GetIdx() != o]
+        up = {k: (bx-ax)*(P(k)[1]-ay) - (by-ay)*(P(k)[0]-ax) < 0 for k in g}
+        if len(g) == 2: assert up[g[0]] != up[g[1]]; g.sort(key=lambda k: not up[k]); n = [gname(x, k, e) for k in g]; r = order(tree(x, g[0], e), tree(x, g[1], e))
+        elif g: u = up[g[0]]; t = gname(x, g[0], e); n = [t, 'H'] if u else ['H', t]; r = 1 if u else -1
+        else: n = ['H', 'H']; r = 0
+        lay += n; win.append(None if r == 0 else (0 if r > 0 else 1))
+    return lay, win
 ez = []
 for s in '''FC(Cl)=C(Br)I|FC(Cl)=CBr|FC(Br)=CCl|CCC(Br)=C(Cl)I|CC=C(C)Br|CC=C(C)Cl|CC(Cl)=C(C)Br|CC(Br)=CCl|CC=C(C)CC|CC=C(C)O|CC=C(C)C(=O)O|CC=C(C)C=O|CC=C(C)CO|CCCC=C(C)CO|CCC(C)=C(C)Cl|CCC(C)=CCl|CCC(C)=CBr|CC(C)C(C)=CC|CC=C(CC)C(C)C|C=CC(=CC)C(C)(C)C|OCC(C)=CBr|OCC(C)=CCl|O=CC(C)=CCl|CC(CCl)=CC|CC(CBr)=CCC|CC(CO)=C(C)Cl|CC=C(C)CCC|CCC=C(C)Br|CC=C(Br)CC|CC=C(F)Cl|CC(F)=C(C)Cl|CC(O)=C(C)Br|CC(N)=CCl|CC(I)=CC|ClC=C(Br)C|OC(=O)C(Cl)=CC|CC=C(CO)C=O|CC=C(CO)CC|CC=CC|CCC=CC'''.split('|'):
     for x in EnumerateStereoisomers(Chem.MolFromSmiles(s)):
@@ -368,8 +381,33 @@ for s in '''FC(Cl)=C(Br)I|FC(Cl)=CBr|FC(Br)=CCl|CCC(Br)=C(Cl)I|CC=C(C)Br|CC=C(C)
         P = lambda i: (pic['a'][i][1], pic['a'][i][2]); i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx(); (ax, ay), (bx, by) = P(i), P(j)
         sd = [(bx-ax)*(P(h)[1]-ay) - (by-ay)*(P(h)[0]-ax) for h in hi]; mine = 'Z' if sd[0] * sd[1] > 0 else 'E'
         assert mine == b.GetProp('_CIPCode'), (s, mine, b.GetProp('_CIPCode'))
-        ez.append([pic, mine, hi, say])
+        ez.append([pic, mine, hi, say, *layout(x, b, pic)])
 print('E/Z drawings', len(ez), sum(x[1] == 'E' for x in ez), 'E')
+# ---------- cis/trans and E/Z on one drawing ----------
+def both(s):
+    """[[drawing, layout, winners, 'E' / 'Z' / None], ...] for every form of an alkene"""
+    o = []
+    for x in EnumerateStereoisomers(Chem.MolFromSmiles(s)):
+        rdCIPLabeler.AssignCIPLabels(x); bs = [b for b in x.GetBonds() if b.HasProp('_CIPCode')]
+        b = bs[0] if bs else next(b for b in x.GetBonds() if b.GetBondTypeAsDouble() == 2 and all(a.GetSymbol() == 'C' for a in (b.GetBeginAtom(), b.GetEndAtom())))
+        pic, _ = draw(x); lay, win = layout(x, b, pic); lab = b.GetProp('_CIPCode') if bs else None
+        if lab: assert (win[0] == win[1]) == (lab == 'Z'), (s, lay, win, lab)
+        else: assert None in win, s
+        o.append([pic, lay, win, lab])
+    return o
+CARB = lambda t: t[0] == 'C' and t != 'Cl'
+en = []
+for s in '''CC=CC|CC=CCC|CCC=CCC|CC=CCCC|CC=CC(C)C|CCC=CC(C)C|CC=CC(C)(C)C|CC=CC=C|CC=CCO|CC=CC(=O)O|CC=CC=O|ClC=CCl|BrC=CBr|FC=CF|ClC=CBr|CC=CCl|CC=CBr|OC(=O)C=CC(=O)O|OCC=CCO|CC=C(C)Br|CC=C(C)Cl|CC(Cl)=C(C)Br|CC(Cl)=C(C)Cl|CC(Br)=C(C)Br|CC(F)=C(C)Cl|CC(I)=CC|CCC(Br)=CCC|CC(Cl)=CCl|CC(Br)=CBr|FC(Cl)=CCl|FC(Br)=C(F)Cl|ClC(Br)=CCl|FC(Cl)=C(Br)I|FC(Cl)=CBr|FC(Br)=CCl|FC(Cl)=C(Br)C|CC(Br)=CCl|CC(Cl)=CBr|CC(F)=CCl|CC(I)=CCl|CC(F)=C(Cl)Br|CCC(F)=C(Cl)Br|CC(Cl)=C(F)Br|CC(=C(Cl)F)C(C)C|CCC(C)=C(Cl)Br|CCC(C)=C(F)Cl|OCC(C)=C(Cl)Br|CC=C(Cl)Br|CC=C(F)I|CCC=C(F)Br|CC(C)C=C(Cl)F|C=CC=C(Br)Cl'''.split('|'):
+    f = both(s); assert len(f) == 2, s; L = f[0][1]; sh = sorted(set(L[:2]) & set(L[2:]))
+    # leave out compounds where the "same group" rule and the main-chain rule could give different names
+    cc = [sum(CARB(t) for t in L[:2]), sum(CARB(t) for t in L[2:])]
+    assert (sh and max(cc) <= 1) or (not sh and min(cc) == 0), (s, L)
+    en.append([f, bool(sh)])
+no = [both(s) for s in 'CC=C(C)C C=CCC C=CC C=C(C)CC CC(C)=C(C)C CCC=C(C)C C=CC(C)C ClC(Cl)=CC CC(Br)=C(Cl)Cl C=CCl C=C(Cl)Br FC(F)=CBr CCC(CC)=CC CC=C(Br)Br C=CC(=O)O CC(C)=C(Cl)Br'.split()]
+assert all(len(x) == 1 for x in no)
+print('structures for cis/trans + E/Z', len(en), 'of them with a shared group', sum(x[1] for x in en), '| no isomers', len(no))
+for x in p3:
+    if x[2] == 'ene': x.append([f[1] for f in both(next(l.split('|')[1] for l in P3 if l.split('|')[0] == x[0]))])
 # which of two groups ranks higher: own rule against RDKit, read from the label of A/C(B)=C(Cl)/F
 GS = ['I', 'Br', 'Cl', 'F', 'O', 'OC', 'N', 'C', 'CC', 'C(C)C', 'C(C)(C)C', 'C=C', 'CO', 'CCl', 'CBr', 'C=O', 'C(=O)O', 'C(C)=O', 'C#N']
 def beats(a, b):
@@ -386,5 +424,5 @@ def ref_(p):
     k = json.dumps(p); 
     if k not in idx: idx[k] = len(pool); pool.append(p)
     return idx[k]
-out = dict(p1=p1, p2=[dict(m=ref_(x['m']), k=x['k'], g=x['g'], r=x['r']) for x in p2], p3=p3, ring=[[ref_(a), b] for a, b in ring], alk=[[ref_(a), b] for a, b in alk], fp=fp, wp=[[ref_(a), ref_(b), *c] for a, b, *c in wp], ez=[[ref_(x[0]), *x[1:]] for x in ez], pri=pri, rs=rs, rw=[[ref_(a), b] for a, b in rw], pool=pool)
+out = dict(p1=p1, p2=[dict(m=ref_(x['m']), k=x['k'], g=x['g'], r=x['r']) for x in p2], p3=p3, ring=[[ref_(a), b] for a, b in ring], alk=[[ref_(a), b] for a, b in alk], fp=fp, wp=[[ref_(a), ref_(b), *c] for a, b, *c in wp], ez=[[ref_(x[0]), *x[1:]] for x in ez], pri=pri, en=[[[[ref_(f[0]), *f[1:]] for f in x], int(c)] for x, c in en], no=[[ref_(x[0][0]), *x[0][1:]] for x in no], rs=rs, rw=[[ref_(a), b] for a, b in rw], pool=pool)
 fn = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'data', 'iso.json'); json.dump(out, open(fn, 'w'), ensure_ascii=False, separators=(',', ':')); print('bytes', os.path.getsize(fn), 'drawings', len(pool))

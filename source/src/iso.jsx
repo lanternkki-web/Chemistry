@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import Fmt from './fmt.jsx'
 import { Mol2D } from './mol.jsx'
-import { D, PARTS, stream, mock } from './iso.js'
+import { D, PARTS, stream, mock, EN, NONE, whyC, whyW2, whyE } from './iso.js'
 import { useStore, set, get } from './store.js'
 
 // ---------- Fischer projection ----------
-const LEFT = { OH: 'HO', CH3: 'H3C', NH2: 'H2N', COOH: 'HOOC', CHO: 'OHC', CH2OH: 'HOH2C', C2H5: 'H5C2', C3H7: 'H7C3' }
+const LEFT = { OH: 'HO', CH3: 'H3C', NH2: 'H2N', COOH: 'HOOC', CHO: 'OHC', CH2OH: 'HOH2C', C2H5: 'C2H5', C3H7: 'C3H7', 'CH(CH3)2': '(CH3)2CH', 'C(CH3)3': '(CH3)3C', 'CH=CH2': 'CH2=CH', CH2CH2CH3: 'CH3CH2CH2', CH2Cl: 'ClCH2', CH2Br: 'BrCH2', COCH3: 'CH3CO', OCH3: 'CH3O', CN: 'NC' }
 const Lab = ({ t, x, y, a = 'middle' }) => <text x={x} y={y} text-anchor={a}>{t.split(/(\d+)/).map((s, i) => i % 2 ? <tspan key={i} font-size="11" dy="4">{s}</tspan> : s && <tspan key={i} dy={i ? -4 : 0}>{s}</tspan>)}</text>
 export function Fischer({ f, w = 190 }) {
   const [t, r, b] = f, s = 52, h = 78 + r.length * s, c = w / 2, y0 = 30
@@ -15,7 +15,43 @@ export function Fischer({ f, w = 190 }) {
     {r.map((q, i) => <g key={i}><Lab t={LEFT[q[0]] || q[0]} x={c - 40} y={y0 + 39 + i * s} a="end" /><Lab t={q[1]} x={c + 40} y={y0 + 39 + i * s} a="start" /></g>)}
   </svg>
 }
-const Pic = ({ p, hi, two }) => p.k === 'txt' ? <div class="ctxt"><Fmt t={p.t} /></div> : p.k === 'fis' ? <Fischer f={p.f} /> : <Mol2D m={D.pool[p.i]} hi={hi} w={two ? 200 : 260} h={two ? 160 : 170} max={38} />
+/** C=C with its four groups written out. on: marked positions, pick: makes the groups tappable */
+export function Ene({ l, on = [], pick, off, good, line = true }) {
+  const P = [[104, 34], [104, 136], [216, 34], [216, 136]]
+  return <svg class="mol ene" viewBox="0 0 320 170" role="img" aria-label={`โครงสร้าง C=C ซ้ายบน ${l[0]} ซ้ายล่าง ${l[1]} ขวาบน ${l[2]} ขวาล่าง ${l[3]}`}>
+    {line && <><line x1="14" x2="116" y1="85" y2="85" class="axis" /><line x1="204" x2="306" y1="85" y2="85" class="axis" /></>}
+    {P.map(([x, y], i) => { const L = i < 2, w0 = (l[i].replace(/\d/g, '').length * 11.5 + (l[i].match(/\d/g) || []).length * 7.5) + 16, w = Math.max(42, w0), d = (w - w0) / 2, c = good ? (good.includes(i) ? ' ok' : on.includes(i) ? ' no' : '') : on.includes(i) ? ' on' : ''
+      return <g key={i} class={'grp' + c + (pick && !off ? ' can' : '')} {...(pick ? { role: 'button', tabIndex: off ? -1 : 0, 'aria-pressed': on.includes(i), 'aria-label': `${L ? 'ซ้าย' : 'ขวา'}${i % 2 ? 'ล่าง' : 'บน'} ${l[i]}`, onClick: () => off || pick(i), onKeyDown: e => { if (!off && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(i) } } } : {})}>
+        <rect x={L ? x + 8 - w + d : x - 8 - d} y={y - 20} width={w} height="40" rx="8" /><Lab t={(L ? LEFT[l[i]] : 0) || l[i]} x={x} y={y + 6} a={L ? 'end' : 'start'} /></g> })}
+    <g stroke="currentColor" stroke-width="2"><line x1="139" x2="181" y1="81" y2="81" /><line x1="139" x2="181" y1="89" y2="89" /><line x1="106" y1="55" x2="122" y2="74" /><line x1="106" y1="115" x2="122" y2="96" /><line x1="214" y1="55" x2="198" y2="74" /><line x1="214" y1="115" x2="198" y2="96" /></g>
+    <Lab t="C" x={130} y={91} /><Lab t="C" x={190} y={91} />
+  </svg>
+}
+const Pic = ({ p, hi, two, mark }) => p.k === 'txt' ? <div class="ctxt"><Fmt t={p.t} /></div> : p.k === 'fis' ? <Fischer f={p.f} /> : p.k === 'ene' ? <Ene l={p.l} on={mark || p.on} /> : <Mol2D m={D.pool[p.i]} hi={hi || p.hi} w={two ? 200 : 260} h={two ? 160 : 170} max={38} />
+
+const After = ({ a }) => a?.length > 0 && <div class={'qpic iq after n' + a.length + (a[0].k === 'ene' ? ' st1' : '')}>{a.map((p, i) => <figure key={i}><Pic p={p} two={a.length > 1} /></figure>)}</div>
+// ---------- one structure, analysed step by step ----------
+const CT = { cis: 'cis', trans: 'trans', no: 'เรียก cis-trans ไม่ได้ ใช้ E/Z อย่างเดียว', none: 'ไม่มีไอโซเมอร์เรขาคณิต (มีหมู่ซ้ำ)' }
+const Said = ({ ok, t }) => <p class={'said ' + (ok ? 'ok' : 'no')} role="status"><b>{ok ? '✓' : '✕'}</b> <Fmt t={t} /></p>
+function Ana({ x, line, onEnd }) {
+  const [a, setA] = useState(null), [on, setOn] = useState([]), [w, setW] = useState(null), [z, setZ] = useState(null)
+  const good = x.a ? [x.w[0], x.w[1] + 2] : [], sames = on.length === 2
+  const one = k => { setA(k); if (x.ct === 'none') onEnd(k === 'none') }
+  const two = () => setW(good.every(i => on.includes(i)))
+  const three = k => { setZ(k); onEnd(a === x.ct && w && k === x.a) }
+  const pick = i => setOn([...on.filter(j => (j < 2) !== (i < 2)), i])
+  const Opt = ({ k, t, v, right, f }) => <button disabled={v !== null} class={v === null ? '' : k === right ? 'ok' : k === v ? 'no' : 'dim'} onClick={() => f(k)}>{t}{v !== null && (k === right || k === v) && <span class="mark">{k === right ? '✓' : '✕'}</span>}</button>
+  return <>
+    <div class="qpic iq">{line && <figure><Mol2D m={D.pool[x.i]} w={260} h={150} max={38} /></figure>}{(!line || a !== null) && <figure><Ene l={x.l} on={w === null ? on : good} good={w === null ? null : good} pick={a !== null && x.a && w === null ? pick : null} />{line && <figcaption class="sm">รูปเดียวกัน เขียนให้เห็นครบ 4 หมู่</figcaption>}</figure>}</div>
+    <h2 class="stp">1. ถ้าเรียกแบบ cis-trans เป็นแบบใด</h2>
+    <div class="opts">{Object.entries(CT).map(([k, t]) => <Opt key={k} k={k} t={t} v={a} right={x.ct} f={one} />)}</div>
+    {a !== null && <Said ok={a === x.ct} t={whyC(x)} />}
+    {a !== null && x.a && <><h2 class="stp">2. แตะหมู่ที่ชนะในรูป ข้างละ 1 หมู่</h2>
+      {w === null ? <button class="btn" disabled={!sames} onClick={two}>ตรวจ</button> : <Said ok={w} t={whyW2(x)} />}</>}
+    {w !== null && <><h2 class="stp">3. เป็น E หรือ Z</h2><div class="opts">{['E', 'Z'].map(k => <Opt key={k} k={k} t={k} v={z} right={x.a} f={three} />)}</div></>}
+  </>
+}
+const sumA = x => x.ct === 'none' ? 'ไม่มีไอโซเมอร์เรขาคณิต' : x.ct === 'no' ? `เรียก cis-trans ไม่ได้ เป็น ${x.a}` : `${x.ct} และ ${x.a}`
 
 // ---------- one question ----------
 function Ask({ q, onAnswer, foot }) {
@@ -23,26 +59,28 @@ function Ask({ q, onAnswer, foot }) {
   const done = sel !== null
   useEffect(() => { if (done) btn.current?.focus({ preventScroll: true }) }, [done])
   const end = (k, ok, a) => { if (done) return; setSel(k); onAnswer(ok, a) }
-  const good = q.tap ? sel === true : done && q.opts[sel].ok
+  const good = q.tap || q.ana ? sel === true : done && q.opts[sel].ok
   const check = list => { const k = q.tap.k, ok = list.length === k.length && list.every(i => k.includes(i)); setOn(list); end(ok, ok, list) }
   const cls = i => done ? (q.tap.k.includes(i) ? 'ok' : on.includes(i) ? 'no' : '') : on.includes(i) ? 'on' : ''
-  const pics = !q.tap && q.opts[0].m !== undefined
+  const pics = !q.tap && !q.ana && q.opts[0].m !== undefined
   return <>
     <h1 class="q"><Fmt t={q.q} /></h1>
-    {q.pics && <div class={'qpic iq n' + q.pics.length + (q.pics[0].k === 'txt' ? ' tx' : '')}>{q.pics.map((p, i) => <figure key={i}><Pic p={p} hi={done ? q.show : undefined} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[i]}</figcaption>}</figure>)}</div>}
+    {q.pics && <div class={'qpic iq n' + q.pics.length + (q.pics[0].k === 'txt' ? ' tx' : '')}>{q.pics.map((p, i) => <figure key={i}><Pic p={p} mark={done && q.mark} hi={done ? q.show : undefined} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[i]}</figcaption>}</figure>)}</div>}
+    {q.ana && <Ana x={q.ana} line={q.line} onEnd={ok => end(ok, ok)} />}
     {q.tap && <>
       <div class="qpic iq tapbox"><Mol2D m={D.pool[q.tap.m]} w={340} h={240} max={44} tap={{ on, cls, off: done, pick: i => setOn(on.includes(i) ? on.filter(x => x !== i) : [...on, i]) }} label="สูตรเส้นพันธะ แตะคาร์บอนเพื่อเลือก" /></div>
       {!done && <div class="row"><button class="btn line" disabled={on.length > 0} onClick={() => check([])}>ไม่มีไครัลคาร์บอน</button><button class="btn" disabled={!on.length} onClick={() => check(on)}>ตรวจ {on.length > 0 ? on.length + ' ตำแหน่ง' : ''}</button></div>}
     </>}
-    {!q.tap && <div class={'opts' + (pics ? ' pics' : '')}>{q.opts.map((o, k) => <button key={k} disabled={done} class={!done ? '' : o.ok ? 'ok' : k === sel ? 'no' : 'dim'} onClick={() => end(k, o.ok, k)}>{pics ? <Mol2D m={D.pool[o.m]} hi={done && o.ok ? q.hi?.[1] : []} w={170} h={120} label={'ตัวเลือก ' + (k + 1)} /> : <Fmt t={o.t} />}{done && (o.ok || k === sel) && <span class="mark">{o.ok ? '✓' : '✕'}</span>}</button>)}</div>}
-    {done && <div class={'fb ' + (good ? 'ok' : 'no')} role="status"><b>{good ? 'ถูกต้อง' : foot.bad}</b><p><Fmt t={q.e} /></p><button ref={btn} class="btn" onClick={foot.go}>{foot.t}</button></div>}
+    {!q.tap && !q.ana && <div class={'opts' + (pics ? ' pics' : '')}>{q.opts.map((o, k) => <button key={k} disabled={done} class={!done ? '' : o.ok ? 'ok' : k === sel ? 'no' : 'dim'} onClick={() => end(k, o.ok, k)}>{pics ? <Mol2D m={D.pool[o.m]} hi={done && o.ok ? q.hi?.[1] : []} w={170} h={120} label={'ตัวเลือก ' + (k + 1)} /> : <Fmt t={o.t} />}{done && (o.ok || k === sel) && <span class="mark">{o.ok ? '✓' : '✕'}</span>}</button>)}</div>}
+    {done && <div class={'fb ' + (good ? 'ok' : 'no')} role="status"><b>{good ? 'ถูกต้อง' : foot.bad}</b>{q.ana ? <p><b>สรุป</b> {sumA(q.ana)}{q.ana.a && <> · {whyE(q.ana)}</>}{(q.ana.ct === 'cis' && q.ana.a === 'E') || (q.ana.ct === 'trans' && q.ana.a === 'Z') ? ' ข้อนี้เป็นกับดัก เพราะหมู่ที่เหมือนกันไม่ใช่หมู่ที่ชนะทั้งสองข้าง' : ''}</p> : <p><Fmt t={q.e} /></p>}<After a={q.after} /><button ref={btn} class="btn" onClick={foot.go}>{foot.t}</button></div>}
   </>
 }
 const Review = ({ list }) => list.length > 0 && <section class="rev"><h2>ข้อที่ควรทวน</h2>{list.map((q, i) => <details key={i}><summary><Fmt t={q.q} />{q.pics?.[0].k === 'txt' && <> <Fmt t={q.pics.map(p => p.t).join(' กับ ')} /></>}</summary>
-  {q.pics && q.pics[0].k !== 'txt' && <div class={'qpic iq n' + q.pics.length}>{q.pics.map((p, j) => <figure key={j}><Pic p={p} hi={q.show} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[j]}</figcaption>}</figure>)}</div>}
+  {q.pics && q.pics[0].k !== 'txt' && <div class={'qpic iq n' + q.pics.length}>{q.pics.map((p, j) => <figure key={j}><Pic p={p} mark={q.mark} hi={q.show} two={q.pics.length > 1} />{q.ab && <figcaption>{'กข'[j]}</figcaption>}</figure>)}</div>}
   {q.tap && <div class="qpic iq"><Mol2D m={D.pool[q.tap.m]} hi={q.tap.k} w={300} h={200} max={40} /></div>}
-  {!q.tap && q.opts[0].m !== undefined && <div class="qpic iq"><Mol2D m={D.pool[q.hi[0]]} hi={q.hi[1]} w={260} h={160} /></div>}
-  <div class="ans"><b>{q.tap ? (q.tap.k.length ? `ไครัล ${q.tap.k.length} ตำแหน่ง` : 'ไม่มีไครัลคาร์บอน') : q.opts[0].t !== undefined && <Fmt t={q.opts.find(o => o.ok).t} />}</b></div><p><Fmt t={q.e} /></p></details>)}</section>
+  {q.ana && <div class="qpic iq"><Ene l={q.ana.l} on={q.ana.a ? [q.ana.w[0], q.ana.w[1] + 2] : []} /></div>}
+  {!q.tap && !q.ana && q.opts[0].m !== undefined && <div class="qpic iq"><Mol2D m={D.pool[q.hi[0]]} hi={q.hi[1]} w={260} h={160} /></div>}
+  <div class="ans"><b>{q.ana ? sumA(q.ana) : q.tap ? (q.tap.k.length ? `ไครัล ${q.tap.k.length} ตำแหน่ง` : 'ไม่มีไครัลคาร์บอน') : q.opts[0].t !== undefined && <Fmt t={q.opts.find(o => o.ok).t} />}</b></div><p><Fmt t={q.ana ? whyC(q.ana) + (q.ana.a ? ' · ' + whyW2(q.ana) + ' · ' + whyE(q.ana) : '') : q.e} /></p></details>)}</section>
 
 const mark = (p, ok) => { const s = get().iso || {}, d = s[p] || { n: 0, ok: 0 }; set({ iso: { ...s, [p]: { n: d.n + 1, ok: d.ok + ok } } }) }
 const BACK = '#/exam/iso/play'
@@ -81,6 +119,7 @@ const Go = ({ n, t = 'ฝึกข้อนี้' }) => <p><a class="btn" href=
 const Pair = ({ a, cap }) => <figure class="mols"><div class="mrow n2 iq">{a.map((f, i) => <figure key={i}><Fischer f={f} /></figure>)}</div><figcaption><Fmt t={cap} /></figcaption></figure>
 const alk = (k, i) => D.pool[D.alk.filter(x => x[1] === k)[i][0]], ring = (k, i) => D.pool[D.ring.filter(x => x[1] === k)[i][0]]
 const Mols = ({ a, cap }) => <figure class="mols"><div class={'mrow n' + a.length}>{a.map((x, i) => <Mol2D key={i} m={x[0]} hi={x[1]} w={170} h={120} />)}</div><figcaption><Fmt t={cap} /></figcaption></figure>
+const Case = ({ t, f }) => { const x = [...EN, ...NONE].find(f); return <figure class="mols case"><b>{t}</b><Ene l={x.l} on={x.a ? [x.w[0], x.w[1] + 2] : []} /><figcaption><Fmt t={whyC(x) + (x.a ? ' · ' + whyE(x) : '')} /></figcaption></figure> }
 const B2 = (a, b) => ['CH3', [a ? ['H', 'Br'] : ['Br', 'H'], b ? ['H', 'OH'] : ['OH', 'H']], 'CH3']
 const two = x => D.p2.filter(x)
 function Guide() {
@@ -108,6 +147,16 @@ function Guide() {
       <Mols a={['Z', 'E'].map(k => { const x = D.ez.find(e => e[1] === k && e[3][0][0] === 'Cl' && e[3][1][0] === 'I'); return [D.pool[x[0]], x[2]] })} cap="ซ้าย Z ขวา E วงกลมคือหมู่ที่ชนะ (Cl > F และ I > Br)" />
       <Mols a={[(x => [D.pool[x[0]], x[2]])(D.ez.find(e => e[1] === 'E' && e[3].flat().join() === 'CH3,H,Br,CH3'))]} cap="กับดัก: 2-bromobut-2-ene รูปนี้ $CH3$ สองหมู่อยู่ด้านเดียวกัน แต่เป็น **E** เพราะต้องเทียบ Br กับ $CH3$" />
       <Tip t="Z = “Zame side” ด้านเดียวกัน" /><Warn t="cis ไม่ได้แปลว่า Z เสมอไป และให้ดูเลขอะตอมทีละชั้น ไม่ใช่มวลรวมของทั้งหมู่" /><Go n={6} t="ฝึก E/Z" /></section>
+    <section><h2>รวม: วิเคราะห์โครงสร้าง cis-trans กับ E/Z</h2>
+      <p>วาดเส้นตามแนวพันธะคู่แล้วแบ่งเป็นด้านบนกับด้านล่าง จากนั้นถามสองคำถามนี้แยกกัน</p>
+      <Tb h={['', 'เทียบอะไร', 'ด้านเดียวกัน', 'คนละด้าน']} r={[['cis-trans', 'หมู่ที่**เหมือนกัน**ของสองข้าง', 'cis', 'trans'], ['E/Z', 'หมู่ที่**ชนะ**ของแต่ละข้าง', 'Z', 'E']]} />
+      <Case t="cis และ Z" f={x => x.ct === 'cis' && x.a === 'Z'} />
+      <Case t="trans และ E" f={x => x.ct === 'trans' && x.a === 'E'} />
+      <Case t="กับดัก: cis แต่เป็น E" f={x => x.ct === 'cis' && x.a === 'E' && x.l.includes('Br')} />
+      <Case t="เรียก cis-trans ไม่ได้ ใช้ E/Z อย่างเดียว" f={x => x.ct === 'no' && x.a === 'Z' && !x.l.includes('H')} />
+      <Case t="ไม่มีทั้ง cis-trans และ E/Z" f={x => x.ct === 'none'} />
+      <p>แถบเหลืองคือหมู่ที่ชนะ หน้านี้ใช้หลักตามไฟล์เรียน คือมีหมู่เหมือนกันอย่างน้อย 1 คู่จึงเรียก cis-trans บางตำราดูจากโซ่หลักแทน ในโจทย์เลือกมาเฉพาะสารที่สองหลักนี้ไม่ขัดกัน</p>
+      <Go n={7} t="ฝึกรวม cis-trans + E/Z" /></section>
     <section><h2>4. Enantiomer กับ Diastereomer</h2>
       <p>ข้อนี้คือจุดที่คอนฟิกุเรชันแทรกอยู่ สูตรและการต่ออะตอมเหมือนกัน ต่างแค่การชี้ในสามมิติ</p>
       <Pair a={[B2(1, 0), B2(0, 1)]} cap="ซ้ายขวาสลับ**ครบทุก C** เป็นภาพในกระจก = Enantiomer" />

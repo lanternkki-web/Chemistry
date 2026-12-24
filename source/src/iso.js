@@ -12,6 +12,7 @@ export const PARTS = [
   { id: 'p3', t: 'cis-trans isomer', s: 'มีได้หรือไม่ และรูปนี้เป็น cis หรือ trans' },
   { id: 'p4', t: 'Enantiomer กับ Diastereomer', s: 'เทียบคู่สารแบบ Fischer และแบบเส้นทึบ-เส้นประ' },
   { id: 'p6', t: 'E/Z', s: 'เสริมข้อ 3 ใช้เมื่อหมู่บนพันธะคู่ต่างกันจนเรียก cis-trans ไม่ได้' },
+  { id: 'p7', t: 'รวม cis-trans กับ E/Z', s: 'วิเคราะห์โครงสร้างเดียวกันทีละขั้น ตั้งแต่ cis-trans ถึง E/Z' },
   { id: 'p5', t: 'คอนฟิกุเรชัน R/S', s: 'เสริม ใช้เช็กคำตอบข้อ 4 ได้แม่นที่สุด' },
 ]
 const pick = (o, right) => mix(Object.entries(o).map(([k, t]) => ({ t, ok: k === right })))
@@ -47,21 +48,46 @@ function p2() {
 
 const YES = D.p3.filter(x => x[1]), NO = D.p3.filter(x => !x[1])
 export const why3 = x => x[1] ? 'C ของพันธะคู่ทั้งสองตัวมีหมู่ 2 หมู่ที่ต่างกัน จึงวางได้ 2 แบบ' : x[2] === 'ene' ? `C ของพันธะคู่ตัวหนึ่งมี ${ch(x[3])} ซ้ำกันสองหมู่ สลับที่แล้วได้รูปเดิม` : x[2] === 'yne' ? 'พันธะสามเป็นเส้นตรง ไม่มีด้านเดียวกันหรือตรงข้าม' : 'มีแต่พันธะเดี่ยวซึ่งหมุนได้ จึงไม่มี cis-trans'
-const ALK = by(D.alk, x => x[1]), RING = by(D.ring, x => x[1])
+// ---------- structures with all four groups: [upper left, lower left, upper right, lower right] ----------
+const ene = (l, on = []) => ({ k: 'ene', l, on })
+/** positions of the group both carbons share, or null */
+export const shared = l => { for (const i of [0, 1]) for (const j of [2, 3]) if (l[i] === l[j]) return [i, j]; return null }
+export const ctOf = l => { const s = shared(l); return s ? (s[0] === s[1] - 2 ? 'cis' : 'trans') : 'no' }
+const twin = l => l[0] === l[1] ? [0, 1] : l[2] === l[3] ? [2, 3] : null
+const winAt = w => [w[0], w[1] + 2]
+export const EN = D.en.flatMap(([f, c]) => f.map(([i, l, w, a]) => ({ i, l, w, a, ct: c ? ctOf(l) : 'no' }))), NONE = D.no.map(([i, l, w, a]) => ({ i, l, w, a, ct: 'none' }))
+const ENC = by(EN, x => x.ct)
+export const whyC = x => {
+  if (x.ct === 'none') { const t = twin(x.l); return `C ${t[0] ? 'ด้านขวา' : 'ด้านซ้าย'}มี ${ch(x.l[t[0]])} ซ้ำกันสองหมู่ สลับที่แล้วได้รูปเดิม` }
+  if (x.ct === 'no') return 'ไม่มีหมู่ที่เหมือนกันบน C ทั้งสองข้างให้เทียบ ต้องใช้ E/Z'
+  return `${ch(x.l[shared(x.l)[0]])} มีทั้งสองข้าง และอยู่${x.ct === 'cis' ? 'ด้านเดียวกัน = cis' : 'คนละด้าน = trans'}`
+}
+const side = (l, w, n) => { const a = l.slice(n * 2, n * 2 + 2); return `${n ? 'ขวา' : 'ซ้าย'} ${ch(a[w[n]])} > ${ch(a[1 - w[n]])}` }
+export const whyW2 = x => side(x.l, x.w, 0) + ' · ' + side(x.l, x.w, 1)
+export const whyE = x => `หมู่ที่ชนะอยู่${x.a === 'Z' ? 'ด้านเดียวกัน = Z' : 'คนละด้าน = E'}`
+function p7() {
+  const x = Math.random() < .14 ? rnd(NONE) : rnd(ENC[rnd(['cis', 'trans', 'no'])])
+  return { q: 'วิเคราะห์โครงสร้างนี้', ana: x, line: Math.random() < .5, e: '' }
+}
+const RING = by(D.ring, x => x[1])
 function p3() {
   const z = Math.random()
   if (z < .3) {
     const x = rnd(Math.random() < .5 ? YES : NO), k = x[1] ? 0 : x[2] === 'ene' ? 1 : 2
-    return { q: 'สารนี้มี cis-trans isomer หรือไม่', pics: [{ k: 'txt', t: ch(x[0]) }], opts: ['มี', 'ไม่มี เพราะ C ของพันธะคู่ตัวหนึ่งมีหมู่ซ้ำกัน', 'ไม่มี เพราะไม่มีพันธะคู่ C=C'].map((t, i) => ({ t, ok: i === k })), e: why3(x) }
+    return { q: 'สารนี้มี cis-trans isomer หรือไม่', pics: [{ k: 'txt', t: ch(x[0]) }], after: (x[4] || []).map(l => ene(l, x[1] ? shared(l) || [] : twin(l))), opts: ['มี', 'ไม่มี เพราะ C ของพันธะคู่ตัวหนึ่งมีหมู่ซ้ำกัน', 'ไม่มี เพราะไม่มีพันธะคู่ C=C'].map((t, i) => ({ t, ok: i === k })), e: why3(x) }
   }
   if (z < .5) {
     const yes = Math.random() < .6, a = rnd(yes ? YES : NO), o = mix(yes ? NO : YES).slice(0, 3)
-    return { q: yes ? 'สารใดมี cis-trans isomer ได้' : 'สารใดไม่มี cis-trans isomer', opts: mix([{ t: ch(a[0]), ok: true }, ...o.map(x => ({ t: ch(x[0]), ok: false }))]), e: why3(a) }
+    return { q: yes ? 'สารใดมี cis-trans isomer ได้' : 'สารใดไม่มี cis-trans isomer', opts: mix([{ t: ch(a[0]), ok: true }, ...o.map(x => ({ t: ch(x[0]), ok: false }))]), after: (a[4] || []).map(l => ene(l, a[1] ? shared(l) || [] : twin(l))), e: why3(a) }
   }
-  const ring = z > .78, k = rnd(ring ? ['cis', 'trans'] : ['cis', 'cis', 'trans', 'trans', 'none']), x = rnd((ring ? RING : ALK)[k])
-  return { q: ring ? 'หมู่แทนที่บนวงนี้เป็นแบบใด' : 'สารนี้เป็น cis หรือ trans', pics: [pool(x[0])], opts: [['cis', 'cis'], ['trans', 'trans'], ...(ring ? [] : [['none', 'ไม่มี cis-trans']])].map(([v, t]) => ({ t, ok: v === k })),
-    e: ring ? (k === 'cis' ? 'สองหมู่เป็นเส้นแบบเดียวกัน (ทึบทั้งคู่หรือประทั้งคู่) อยู่ด้านเดียวกันของวง = cis' : 'หมู่หนึ่งเส้นทึบ อีกหมู่เส้นประ อยู่คนละด้านของวง = trans')
-      : k === 'none' ? 'C ของพันธะคู่ตัวหนึ่งมีหมู่ซ้ำกันสองหมู่ จึงไม่มี cis-trans' : `ลากเส้นตามแนวพันธะคู่ H สองตัว (ที่ไม่ได้เขียน) และหมู่ใหญ่สองหมู่อยู่${k === 'cis' ? 'ด้านเดียวกัน = cis' : 'คนละด้าน = trans'}` }
+  const ring = z > .78, k = rnd(ring ? ['cis', 'trans'] : ['cis', 'cis', 'trans', 'trans', 'none'])
+  if (!ring) {
+    const x = rnd(k === 'none' ? NONE : ENC[k]), full = Math.random() < .5, on = k === 'none' ? twin(x.l) : shared(x.l)
+    return { q: 'สารนี้เป็น cis หรือ trans', pics: [full ? ene(x.l) : pool(x.i)], after: [full ? pool(x.i) : ene(x.l, on)], mark: full ? on : 0, opts: [['cis', 'cis'], ['trans', 'trans'], ['none', 'ไม่มี cis-trans']].map(([v, t]) => ({ t, ok: v === k })), e: whyC(x) }
+  }
+  const x = rnd(RING[k])
+  return { q: 'หมู่แทนที่บนวงนี้เป็นแบบใด', pics: [pool(x[0])], opts: [['cis', 'cis'], ['trans', 'trans']].map(([v, t]) => ({ t, ok: v === k })),
+    e: k === 'cis' ? 'สองหมู่เป็นเส้นแบบเดียวกัน (ทึบทั้งคู่หรือประทั้งคู่) อยู่ด้านเดียวกันของวง = cis' : 'หมู่หนึ่งเส้นทึบ อีกหมู่เส้นประ อยู่คนละด้านของวง = trans' }
 }
 
 const F2 = by(D.fp.filter(x => x[0][1].length === 2), x => x[2]), F1 = by(D.fp.filter(x => x[0][1].length === 1), x => x[2]), W = by(D.wp, x => x[2])
@@ -116,11 +142,11 @@ export const whyP = ([a, b]) => {
 }
 function p6() {
   if (Math.random() < .3) { const x = rnd(D.pri); return { q: 'หมู่ใดมีลำดับความสำคัญสูงกว่า', opts: mix(x.map((t, i) => ({ t: ch('–' + t), ok: !i }))), e: whyP(x) } }
-  const [i, a, hi, [l, r]] = rnd(D.ez)
-  return { q: 'สารนี้เป็น E หรือ Z', pics: [pool(i)], show: hi, opts: ['E', 'Z'].map(t => ({ t, ok: t === a })), e: `C ตัวหนึ่ง ${ch(l[0])} > ${ch(l[1])} อีกตัว ${ch(r[0])} > ${ch(r[1])} หมู่ที่ชนะ (วงไว้ในรูป) อยู่${a === 'Z' ? 'ด้านเดียวกัน = Z' : 'คนละด้าน = E'}` }
+  const [i, a, hi, [l, r], lay, w] = rnd(D.ez), full = Math.random() < .5
+  return { q: 'สารนี้เป็น E หรือ Z', pics: [full ? ene(lay) : pool(i)], show: hi, mark: full ? winAt(w) : 0, after: [full ? { ...pool(i), hi } : ene(lay, winAt(w))], opts: ['E', 'Z'].map(t => ({ t, ok: t === a })), e: `C ตัวหนึ่ง ${ch(l[0])} > ${ch(l[1])} อีกตัว ${ch(r[0])} > ${ch(r[1])} หมู่ที่ชนะ (แถบเหลืองในรูป) อยู่${a === 'Z' ? 'ด้านเดียวกัน = Z' : 'คนละด้าน = E'}` }
 }
-const MAKE = { p1, p2, p3, p4, p5, p6 }
-const key = q => JSON.stringify([q.q, q.pics, q.tap?.m, q.pics || q.tap ? 0 : q.opts.filter(o => o.ok)])
+const MAKE = { p1, p2, p3, p4, p5, p6, p7 }
+const key = q => JSON.stringify([q.q, q.pics, q.tap?.m, q.ana?.i, q.pics || q.tap || q.ana ? 0 : q.opts.filter(o => o.ok)])
 export const makeIso = p => MAKE[p]()
 /** next(): never repeats one of the last 25 questions */
 export function stream(p) { const last = []; return () => { let q, n = 0; do q = MAKE[p](); while (last.includes(key(q)) && ++n < 60); last.push(key(q)); if (last.length > 25) last.shift(); return { ...q, p } } }
